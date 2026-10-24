@@ -1,0 +1,6 @@
+{
+  "name": "VEHA – Virtual Experimental Hub for Academics",
+  "description": "Interactive practical STEM education platform for Grades 5–9 featuring virtual science labs, heart anatomy exploration, AI learning assistant, quizzes, and teacher dashboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
