@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { SAMPLE_STUDENTS, TEACHER_LESSON_INFO } from '../data/teacherData';
-import { StudentRecord, NavTab } from '../types';
+import { StudentRecord, NavTab, Subject } from '../types';
+import { SUBJECT_LAB_FOLDERS, getLabsInSubjectFolder } from '../data/labFolders';
 import { 
   Users, 
   BookOpen, 
@@ -15,14 +16,20 @@ import {
   ExternalLink,
   Sparkles,
   BarChart3,
-  Layers
+  Layers,
+  FolderOpen,
+  ArrowRight
 } from 'lucide-react';
 
 interface TeacherDashboardProps {
   onNavigate: (tab: NavTab) => void;
+  onOpenLabFolder?: (subject: Subject) => void;
 }
 
-export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }) => {
+export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
+  onNavigate,
+  onOpenLabFolder,
+}) => {
   const [filterStatus, setFilterStatus] = useState<'All' | 'Exceeding' | 'On Track' | 'Review Needed'>('All');
   const [showLessonPlanModal, setShowLessonPlanModal] = useState<boolean>(false);
 
@@ -122,6 +129,56 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
         </div>
       </div>
 
+      {/* Quick-Access Subject Lab Folders */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
+          <div>
+            <h2 className="font-display text-lg font-bold text-slate-900">
+              Subject Lab Folders
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Open a subject folder to browse topic-wise experiments, launch class demos, and copy student links.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('heart-lab')}
+            className="text-xs font-semibold text-teal-800 hover:underline whitespace-nowrap self-start sm:self-auto cursor-pointer"
+          >
+            Browse all folders
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+          {SUBJECT_LAB_FOLDERS.map((folder) => {
+            const labCount = getLabsInSubjectFolder(folder.subject).length;
+            return (
+              <button
+                key={folder.subject}
+                type="button"
+                onClick={() =>
+                  onOpenLabFolder ? onOpenLabFolder(folder.subject) : onNavigate('heart-lab')
+                }
+                className="group p-4 rounded-xl bg-[#F7F8F7] hover:bg-slate-100 border border-slate-200 text-left transition-colors flex flex-col justify-between gap-3 cursor-pointer"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <FolderOpen className={`w-5 h-5 ${folder.accentText} shrink-0`} />
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-800 group-hover:translate-x-0.5 transition-all" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-semibold text-slate-900">
+                    {folder.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                    {folder.topics.length} topics · {labCount} labs
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Lesson Curriculum & Objectives Card */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-6 mb-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -190,7 +247,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ onNavigate }
               Student Progress Roster (Sample Demonstration Class)
             </h3>
             <p className="text-xs text-slate-500">
-              Showing performance across the Interactive Heart Lab and Formative Quiz.
+              Showing performance across Virtual Labs and the All Subjects STEM Quiz.
             </p>
           </div>
 

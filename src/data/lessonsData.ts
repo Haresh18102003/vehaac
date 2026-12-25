@@ -7,12 +7,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'biology',
     grade: '7–9',
     durationMinutes: 15,
-    description: 'Interactive dissection and real-time blood flow simulation across the 4 chambers, heart valves, and pulmonary circulation.',
+    description: 'Interactive dissection and real-time 3D blood flow simulation across the 4 chambers, heart valves, and pulmonary circulation.',
     thumbnailIcon: 'Heart',
     isInteractiveLab: true,
+    model3DId: 'bio-heart-3d',
+    model3DType: 'heart-3d',
     progressPercentage: 80,
     status: 'in_progress',
-    tags: ['Anatomy', 'Circulation', 'Interactive Lab', 'NGSS MS-LS1-3']
+    tags: ['Anatomy', 'Circulation', 'Interactive 3D Lab', 'NGSS MS-LS1-3']
   },
   {
     id: 'plant-photosynthesis',
@@ -20,12 +22,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'biology',
     grade: '6–7',
     durationMinutes: 12,
-    description: 'Investigate how plants capture sunlight, water, and carbon dioxide to synthesize glucose and release vital oxygen.',
+    description: 'Explore the 3D chloroplast organelle, thylakoid grana stacks, chlorophyll light absorption, and glucose synthesis.',
     thumbnailIcon: 'Leaf',
     isInteractiveLab: true,
+    model3DId: 'bio-chloroplast-3d',
+    model3DType: 'chloroplast-3d',
     progressPercentage: 100,
     status: 'completed',
-    tags: ['Ecology', 'Botany', 'Energy Flow']
+    tags: ['Ecology', 'Botany', '3D Chloroplast', 'Energy Flow']
   },
   {
     id: 'respiratory-gas-exchange',
@@ -33,12 +37,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'biology',
     grade: '7–9',
     durationMinutes: 14,
-    description: 'Trace oxygen from inhalation through the trachea and bronchial tree to microscopic alveolar capillaries.',
+    description: 'Inspect the 3D trachea, branching bronchial tree, expanding lungs, and microscopic alveolar capillary gas exchange in motion.',
     thumbnailIcon: 'Wind',
-    isInteractiveLab: false,
+    isInteractiveLab: true,
+    model3DId: 'bio-respiratory-lungs',
+    model3DType: 'respiratory-lungs-3d',
     progressPercentage: 0,
     status: 'not_started',
-    tags: ['Physiology', 'Respiration', 'Lungs']
+    tags: ['Physiology', 'Respiration', '3D Lungs', 'Alveoli']
   },
   {
     id: 'cell-organelles',
@@ -46,12 +52,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'biology',
     grade: '5–6',
     durationMinutes: 10,
-    description: 'Tour the nucleus, mitochondria powerhouse, ribosomes, and cell membrane under a virtual microscope.',
+    description: 'Explore a 3D eukaryotic cell cutaway with nucleus, DNA, powerhouse mitochondria, endoplasmic reticulum, and Golgi apparatus.',
     thumbnailIcon: 'Microscope',
-    isInteractiveLab: false,
+    isInteractiveLab: true,
+    model3DId: 'bio-cell-organelles',
+    model3DType: 'cell-organelles-3d',
     progressPercentage: 45,
     status: 'in_progress',
-    tags: ['Cells', 'Microscopy', 'Genetics']
+    tags: ['Cells', '3D Organelles', 'Mitochondria', 'Nucleus']
   },
   {
     id: 'acid-base-ph',
@@ -59,12 +67,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'chemistry',
     grade: '7–8',
     durationMinutes: 15,
-    description: 'Mix common substances (lemon juice, soap, vinegar) with red cabbage indicator to observe dramatic color changes across the 1-14 pH scale.',
+    description: 'Mix substances in a 3D chemistry lab flask, observing liquid color changes across pH 1 (acidic red) to pH 14 (alkaline violet).',
     thumbnailIcon: 'FlaskConical',
     isInteractiveLab: true,
+    model3DId: 'chem-acid-base-ph',
+    model3DType: 'acid-base-ph-3d',
     progressPercentage: 30,
     status: 'in_progress',
-    tags: ['Reactions', 'pH Scale', 'Solutions']
+    tags: ['Reactions', 'pH Scale', '3D Chemistry Lab', 'Solutions']
   },
   {
     id: 'states-of-matter',
@@ -72,12 +82,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'chemistry',
     grade: '5–6',
     durationMinutes: 10,
-    description: 'Heat up molecules to observe thermal excitation, melting points, evaporation, and condensation.',
+    description: 'Heat up molecules in a 3D thermal chamber to watch transitions between solid crystalline lattice, flowing liquid, and high-speed gas.',
     thumbnailIcon: 'Flame',
-    isInteractiveLab: false,
+    isInteractiveLab: true,
+    model3DId: 'chem-states-matter',
+    model3DType: 'states-of-matter-3d',
     progressPercentage: 100,
     status: 'completed',
-    tags: ['Molecules', 'Thermal Physics', 'Phase Change']
+    tags: ['Molecules', 'Phase Change', 'Thermal Kinetic', '3D Gas Chamber']
   },
   {
     id: 'periodic-table-intro',
@@ -85,12 +97,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'chemistry',
     grade: '8–9',
     durationMinutes: 18,
-    description: 'Understand atomic numbers, electron shells, alkali metals, halogens, and noble gases with an interactive element finder.',
+    description: 'Inspect 3D atomic structures with central protons/neutrons and orbiting electrons in discrete K, L, M quantum shells.',
     thumbnailIcon: 'Layers',
-    isInteractiveLab: false,
+    isInteractiveLab: true,
+    model3DId: 'chem-bohr-atom',
+    model3DType: 'bohr-atom',
     progressPercentage: 0,
     status: 'not_started',
-    tags: ['Atoms', 'Elements', 'Valence Electrons']
+    tags: ['Atoms', 'Elements', '3D Bohr Model', 'Valence Electrons']
   },
   {
     id: 'electric-circuits',
@@ -98,12 +112,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'physics',
     grade: '6–8',
     durationMinutes: 16,
-    description: 'Snap batteries, switches, lightbulbs, and resistors onto a virtual breadboard to measure voltage and current flow.',
+    description: 'Snap batteries, knife switches, and glowing lightbulbs onto a 3D electronic breadboard to visualize flowing electron currents.',
     thumbnailIcon: 'Zap',
     isInteractiveLab: true,
+    model3DId: 'phys-electric-circuit',
+    model3DType: 'electric-circuit-3d',
     progressPercentage: 60,
     status: 'in_progress',
-    tags: ['Electricity', 'Ohm’s Law', 'Circuits']
+    tags: ['Electricity', 'Ohm’s Law', '3D Breadboard', 'Current Flow']
   },
   {
     id: 'light-optics-refraction',
@@ -111,12 +127,14 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'physics',
     grade: '8–9',
     durationMinutes: 14,
-    description: 'Bend laser beams through concave and convex glass prisms to understand how human eyes and glasses focus light.',
+    description: 'Fire laser rays into 3D glass prisms and biconvex lenses to observe Snell’s law, refractive bending, focal points, and rainbows.',
     thumbnailIcon: 'Sun',
     isInteractiveLab: true,
+    model3DId: 'phys-optics-refraction',
+    model3DType: 'optics-refraction-3d',
     progressPercentage: 0,
     status: 'not_started',
-    tags: ['Optics', 'Snell’s Law', 'Wave Physics']
+    tags: ['Optics', 'Snell’s Law', '3D Laser Bench', 'Prisms']
   },
   {
     id: 'forces-newtons-laws',
@@ -124,37 +142,43 @@ export const LESSONS_DATA: Lesson[] = [
     subject: 'physics',
     grade: '5–7',
     durationMinutes: 12,
-    description: 'Launch model rocket cars on friction tracks to observe inertia, F = ma, and equal/opposite reaction forces.',
+    description: 'Watch a 3D Newton’s cradle in harmonic motion to see conservation of momentum, kinetic energy transfer, and inertia.',
     thumbnailIcon: 'Move',
-    isInteractiveLab: false,
+    isInteractiveLab: true,
+    model3DId: 'phys-newtons-cradle',
+    model3DType: 'newtons-cradle-3d',
     progressPercentage: 100,
     status: 'completed',
-    tags: ['Mechanics', 'Friction', 'Acceleration']
+    tags: ['Mechanics', '3D Newton Cradle', 'Momentum', 'Inertia']
   },
   {
     id: 'math-ratios-chemistry',
     title: 'Ratios & Proportions in Chemical Solutions',
-    subject: 'mathematics',
+    subject: 'chemistry',
     grade: '7–8',
     durationMinutes: 12,
-    description: 'Apply proportional reasoning to calculate molar concentrations, dilutions, and reactant ratios without errors.',
+    description: 'Explore proportional reasoning with 3D graduated cylinders and a stoichiometric balance scale showing 2:1 molecular reactant ratios.',
     thumbnailIcon: 'Calculator',
-    isInteractiveLab: false,
+    isInteractiveLab: true,
+    model3DId: 'math-chemical-ratios',
+    model3DType: 'chemical-ratios-3d',
     progressPercentage: 50,
     status: 'in_progress',
-    tags: ['Ratios', 'Percentages', 'Lab Math']
+    tags: ['Ratios', 'Proportions', '3D Balance Scale', 'Lab Math']
   },
   {
     id: 'math-motion-graphs',
     title: 'Interpreting Graphs: Distance vs Time Curves',
-    subject: 'mathematics',
+    subject: 'physics',
     grade: '6–8',
     durationMinutes: 14,
-    description: 'Convert bicycle and runner velocity data into slope graphs to find average acceleration and displacement.',
+    description: 'A 3D kinetic vehicle traces position-time and velocity-time slope curves directly in 3D Cartesian coordinate space.',
     thumbnailIcon: 'TrendingUp',
-    isInteractiveLab: false,
+    isInteractiveLab: true,
+    model3DId: 'math-motion-graphs',
+    model3DType: 'motion-graphs-3d',
     progressPercentage: 0,
     status: 'not_started',
-    tags: ['Coordinate Plane', 'Slope', 'Data Literacy']
+    tags: ['Coordinate Plane', 'Slope', '3D Motion Curves', 'Kinematics']
   }
 ];

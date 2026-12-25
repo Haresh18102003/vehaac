@@ -163,7 +163,7 @@ export const HeartLab: React.FC<HeartLabProps> = ({ onNavigate, onAskAIAboutTopi
               className="px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4" />
-              Take Heart Quiz
+              Take STEM Quiz
             </button>
             <button
               onClick={() => onNavigate('ai-mentor')}

@@ -1,0 +1,247 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isEmailVerified()
+        && request.auth.token.email == 'mudavathhareshnaik@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(val) {
+      return val is string
+        && val.size() <= 100
+        && val.matches('^[a-zA-Z0-9_\\-]*$');
+    }
+
+    function isBoundedStringList(items, maxSize) {
+      return items is list
+        && items.size() <= maxSize
+        && (items.size() == 0 || items[0] is string);
+    }
+
+    // Validation blueprint: CloudLesson
+    function isValidLesson(data) {
+      return data.id is string
+        && data.id.size() >= 2
+        && data.id.size() <= 100
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 4
+        && data.title.size() <= 140
+        && data.subject in ['biology', 'chemistry', 'physics', 'mathematics']
+        && data.grade is string
+        && data.grade.size() >= 1
+        && data.grade.size() <= 16
+        && data.difficulty in ['Foundation', 'Intermediate', 'Advanced']
+        && data.durationMinutes is number
+        && data.durationMinutes >= 1
+        && data.durationMinutes <= 120
+        && data.summary is string
+        && data.summary.size() >= 10
+        && data.summary.size() <= 600
+        && data.contentMarkdown is string
+        && data.contentMarkdown.size() >= 20
+        && data.contentMarkdown.size() <= 8000
+        && isBoundedStringList(data.objectives, 6)
+        && isBoundedStringList(data.keyPoints, 10)
+        && isBoundedStringList(data.tags, 8)
+        && (!('relatedLabId' in data) || isValidOptionalId(data.relatedLabId))
+        && (!('relatedVideoId' in data) || isValidOptionalId(data.relatedVideoId))
+        && data.authorId is string
+        && data.authorId.size() >= 1
+        && data.authorId.size() <= 128
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 80
+        && data.isOfficial is bool
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: UserLessonProgress
+    function isValidProgress(data) {
+      return data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.lessonId is string
+        && data.lessonId.size() >= 2
+        && data.lessonId.size() <= 100
+        && data.lessonId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status in ['not_started', 'in_progress', 'completed']
+        && data.progressPercentage is number
+        && data.progressPercentage >= 0
+        && data.progressPercentage <= 100
+        && data.bookmarked is bool
+        && (!('personalNote' in data) || (data.personalNote is string && data.personalNote.size() <= 1000))
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: UserPrivateProfile
+    function isValidPrivateProfile(data) {
+      return data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('preferredGrade' in data) || (data.preferredGrade is string && data.preferredGrade.size() <= 16))
+        && data.updatedAt is timestamp;
+    }
+
+    // Public free STEM lesson library
+    match /lessons/{lessonId} {
+      allow get: if isValidId(lessonId)
+        && (existing().isPublished == true || isAdmin() || (isEmailVerified() && existing().authorId == request.auth.uid));
+
+      allow list: if resource.data.isPublished == true
+        || isAdmin()
+        || (isEmailVerified() && resource.data.authorId == request.auth.uid);
+
+      allow create: if isEmailVerified()
+        && isValidId(lessonId)
+        && isValidLesson(incoming())
+        && incoming().keys().hasAll([
+          'id', 'title', 'subject', 'grade', 'difficulty', 'durationMinutes',
+          'summary', 'contentMarkdown', 'objectives', 'keyPoints', 'tags',
+          'authorId', 'authorName', 'isOfficial', 'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'id', 'title', 'subject', 'grade', 'difficulty', 'durationMinutes',
+          'summary', 'contentMarkdown', 'objectives', 'keyPoints', 'tags',
+          'relatedLabId', 'relatedVideoId', 'authorId', 'authorName',
+          'isOfficial', 'isPublished', 'createdAt', 'updatedAt'
+        ])
+        && incoming().id == lessonId
+        && incoming().authorId == request.auth.uid
+        && (incoming().isOfficial == false || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(lessonId)
+        && isValidLesson(incoming())
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'subject', 'grade', 'difficulty', 'durationMinutes',
+            'summary', 'contentMarkdown', 'objectives', 'keyPoints', 'tags',
+            'relatedLabId', 'relatedVideoId', 'authorName', 'isOfficial', 'isPublished', 'updatedAt'
+          ])) ||
+          (existing().authorId == request.auth.uid
+            && incoming().isOfficial == existing().isOfficial
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subject', 'grade', 'difficulty', 'durationMinutes',
+              'summary', 'contentMarkdown', 'objectives', 'keyPoints', 'tags',
+              'relatedLabId', 'relatedVideoId', 'authorName', 'isPublished', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(lessonId)
+        && (isAdmin() || existing().authorId == request.auth.uid);
+    }
+
+    // Private per-user lesson progress and bookmarks
+    match /users/{userId}/progress/{lessonId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(lessonId);
+
+      allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+
+      allow create: if isOwner(userId)
+        && isEmailVerified()
+        && isValidId(userId)
+        && isValidId(lessonId)
+        && isValidProgress(incoming())
+        && incoming().keys().hasAll([
+          'userId', 'lessonId', 'status', 'progressPercentage', 'bookmarked', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'userId', 'lessonId', 'status', 'progressPercentage', 'bookmarked', 'personalNote', 'updatedAt'
+        ])
+        && incoming().userId == userId
+        && incoming().lessonId == lessonId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isEmailVerified()
+        && isValidId(userId)
+        && isValidId(lessonId)
+        && isValidProgress(incoming())
+        && incoming().userId == existing().userId
+        && incoming().lessonId == existing().lessonId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'progressPercentage', 'bookmarked', 'personalNote', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(lessonId);
+    }
+
+    // Isolated PII and user preferences
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+
+      allow create: if isOwner(userId)
+        && isEmailVerified()
+        && isValidId(userId)
+        && isValidId(docId)
+        && isValidPrivateProfile(incoming())
+        && incoming().keys().hasAll(['userId', 'displayName', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'displayName', 'email', 'preferredGrade', 'updatedAt'])
+        && incoming().userId == userId
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isEmailVerified()
+        && isValidId(userId)
+        && isValidId(docId)
+        && isValidPrivateProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'preferredGrade', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(docId);
+    }
+  }
+}

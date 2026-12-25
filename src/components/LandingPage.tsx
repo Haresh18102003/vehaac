@@ -1,281 +1,503 @@
 import React from 'react';
-import { NavTab } from '../types';
-import { 
-  Heart, 
-  FlaskConical, 
-  Atom, 
-  Calculator, 
-  ArrowRight, 
-  Sparkles, 
-  CheckCircle2, 
-  Users, 
-  Play, 
-  Compass, 
-  BookOpen, 
-  ShieldCheck, 
-  Zap,
-  Flame,
-  Activity
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  FlaskConical,
+  PlayCircle,
+  HelpCircle,
+  Bot,
+  GraduationCap,
+  Eye,
+  SlidersHorizontal,
+  CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
+import { NavTab, Subject } from '../types';
+import { OFFICIAL_CLOUD_LESSONS } from '../data/cloudLessonsCatalog';
+import { ALL_TOPIC_LABS } from '../data/allLabsData';
+import { ALL_SUBJECTS_QUIZ_QUESTIONS } from '../data/quizData';
+
+import heroStemAtrium from '../assets/images/hero_stem_atrium_1797694961963.jpg';
+import subjectBiologyImg from '../assets/images/subject_biology_1797694962055.jpg';
+import subjectChemistryImg from '../assets/images/subject_chemistry_1797694961640.jpg';
+import subjectPhysicsImg from '../assets/images/subject_physics_1797694963975.jpg';
+import subjectMathImg from '../assets/images/subject_mathematics_1797694961724.jpg';
+import cloudLibraryBanner from '../assets/images/cloud_library_banner_1797694963572.jpg';
 
 interface LandingPageProps {
   onNavigate: (tab: NavTab) => void;
+  onOpenLabTopic: (topicId: string) => void;
+  onOpenLessonsBySubject: (subject: Subject) => void;
+  onOpenQuizBySubject: (subject: Subject) => void;
 }
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
+const LEARNING_SCIENCE_STEPS = [
+  {
+    number: '01',
+    title: 'Visualize First',
+    principle: 'Dual Coding Theory',
+    description: 'Pair crisp 2D schematics and 3D models with concise explanations so both visual and verbal memory lock in concepts.',
+    icon: Eye,
+    accent: 'text-emerald-700',
+    tint: 'bg-emerald-50 border-emerald-100',
+  },
+  {
+    number: '02',
+    title: 'Adjust Variables',
+    principle: 'Active Discovery',
+    description: 'Slide temperature, pH, voltage, or slope to see cause-and-effect live instead of memorizing static textbook rows.',
+    icon: SlidersHorizontal,
+    accent: 'text-teal-700',
+    tint: 'bg-teal-50 border-teal-100',
+  },
+  {
+    number: '03',
+    title: 'Test Your Recall',
+    principle: 'Retrieval Practice',
+    description: 'Short topic-wise quizzes force active memory recall with instant corrective feedback that doubles retention.',
+    icon: CheckCircle2,
+    accent: 'text-blue-700',
+    tint: 'bg-blue-50 border-blue-100',
+  },
+  {
+    number: '04',
+    title: 'Ask & Reinforce',
+    principle: 'Elaborative Inquiry',
+    description: 'Turn confusion into clarity immediately with structured study notes and an interactive science mentor.',
+    icon: Sparkles,
+    accent: 'text-amber-700',
+    tint: 'bg-amber-50 border-amber-100',
+  },
+];
+
+const WORKSPACE_MODULES: {
+  id: NavTab;
+  title: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  {
+    id: 'heart-lab',
+    title: '2D & 3D Virtual Labs',
+    description: '26 interactive experiments switching smoothly between 2D simulations, realistic 3D models, and sketch mode.',
+    icon: FlaskConical,
+  },
+  {
+    id: 'quiz',
+    title: 'Topic-Wise Quizzes',
+    description: '52 diagnostic questions organized by subject, topic, and difficulty with instant feedback and mastery tracking.',
+    icon: HelpCircle,
+  },
+  {
+    id: 'notes',
+    title: 'Structured Study Notes',
+    description: 'Core concepts, vocabulary memory aids, equations, misconceptions, and flashcards across lab topics.',
+    icon: BookOpen,
+  },
+  {
+    id: '3d-videos',
+    title: '3D Video Studio',
+    description: 'Guided visual walkthroughs paired with real-world analogies to build intuition before exams.',
+    icon: PlayCircle,
+  },
+  {
+    id: 'ai-mentor',
+    title: 'AI Science Mentor',
+    description: 'Ask follow-up questions anytime with read-aloud explanations tailored for Grades 5–9.',
+    icon: Bot,
+  },
+  {
+    id: 'teacher',
+    title: 'Teacher Insights',
+    description: 'Monitor concept readiness, completion benchmarks, and classroom misconceptions at a glance.',
+    icon: GraduationCap,
+  },
+];
+
+export function LandingPage({
+  onNavigate,
+  onOpenLabTopic,
+  onOpenLessonsBySubject,
+  onOpenQuizBySubject,
+}: LandingPageProps) {
+  const subjectCards: {
+    id: Subject;
+    name: string;
+    description: string;
+    image: string;
+    accentText: string;
+    topBorder: string;
+    sampleTopics: { id: string; label: string }[];
+  }[] = [
+    {
+      id: 'biology',
+      name: 'Bio Science',
+      description: 'Heart circulation, chloroplasts, alveoli, cell organelles, DNA replication, energy pyramids, and enzymes.',
+      image: subjectBiologyImg,
+      accentText: 'text-emerald-700',
+      topBorder: 'border-t-emerald-600',
+      sampleTopics: [
+        { id: 'heart-exploration', label: 'Human Heart' },
+        { id: 'bio-ecosystems-energy', label: 'Energy Pyramid' },
+        { id: 'bio-enzyme-activity', label: 'Enzyme Kinetics' },
+      ],
+    },
+    {
+      id: 'chemistry',
+      name: 'Chemistry',
+      description: 'pH scale, states of matter, atomic shells, water polarity, ionic vs covalent bonds, and balancing equations.',
+      image: subjectChemistryImg,
+      accentText: 'text-teal-700',
+      topBorder: 'border-t-teal-600',
+      sampleTopics: [
+        { id: 'acid-base-ph', label: 'Acid-Base pH' },
+        { id: 'chem-ionic-covalent-bonds', label: 'Chemical Bonding' },
+        { id: 'chem-balancing-equations', label: 'Equation Balancer' },
+      ],
+    },
+    {
+      id: 'physics',
+      name: 'Physics',
+      description: 'Electric circuits, optical refraction, Newton’s laws, planetary orbits, EM waves, simple machines, and sound.',
+      image: subjectPhysicsImg,
+      accentText: 'text-blue-700',
+      topBorder: 'border-t-blue-600',
+      sampleTopics: [
+        { id: 'electric-circuits', label: 'Circuits' },
+        { id: 'phys-simple-machines', label: 'Simple Machines' },
+        { id: 'phys-sound-waves', label: 'Sound Waves' },
+      ],
+    },
+    {
+      id: 'mathematics',
+      name: 'Mathematics',
+      description: 'Lab ratios, motion slope graphs, Platonic solids, vectors, linear functions, and probability trees.',
+      image: subjectMathImg,
+      accentText: 'text-amber-700',
+      topBorder: 'border-t-amber-600',
+      sampleTopics: [
+        { id: 'math-linear-functions', label: 'Linear Functions' },
+        { id: 'math-probability-trees', label: 'Probability Trees' },
+        { id: 'math-vector-plane', label: 'Vectors' },
+      ],
+    },
+  ];
+
+  const getCounts = (subj: Subject) => ({
+    lessons: OFFICIAL_CLOUD_LESSONS.filter((l) => l.subject === subj).length,
+    labs: ALL_TOPIC_LABS.filter((l) => l.subject === subj).length,
+    quizzes: ALL_SUBJECTS_QUIZ_QUESTIONS.filter((q) => q.subject === subj).length,
+  });
+
   return (
-    <div className="flex flex-col min-h-screen">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-teal-950 text-white pt-12 pb-20 px-4 sm:px-6 lg:px-8 border-b border-teal-500/20">
-        {/* Subtle decorative glow circles */}
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/3 right-1/4 w-96 h-96 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="max-w-6xl mx-auto relative z-10 text-center">
-          {/* Tagline / Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-300 text-xs sm:text-sm font-bold tracking-wide mb-6">
-            <Sparkles className="w-4 h-4 text-teal-400" />
-            <span>VEHA – Virtual Experimental Hub for Academics</span>
-          </div>
-
-          {/* Headline */}
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-white leading-tight">
-            Learn by <span className="bg-gradient-to-r from-teal-300 via-cyan-400 to-emerald-300 bg-clip-text text-transparent">Exploring</span>.
-          </h1>
-
-          {/* Subtitle / Mission */}
-          <p className="mt-5 text-base sm:text-lg lg:text-xl text-slate-300 max-w-3xl mx-auto leading-relaxed">
-            Making practical, hands-on STEM education accessible to students in <span className="text-white font-semibold">Grades 5–9</span> through interactive virtual science experiments, dynamic anatomical simulations, and friendly AI-assisted tutoring.
-          </p>
-
-          {/* Primary Action Buttons */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <button
-              onClick={() => onNavigate('dashboard')}
-              className="px-7 py-3.5 bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-base rounded-xl shadow-lg hover:shadow-teal-500/25 transition-all flex items-center gap-2 cursor-pointer transform hover:-translate-y-0.5"
-            >
-              Start Learning Now <ArrowRight className="w-5 h-5" />
-            </button>
-            <button
-              onClick={() => onNavigate('heart-lab')}
-              className="px-6 py-3.5 bg-slate-800/90 hover:bg-slate-700 text-white font-bold text-base rounded-xl border border-slate-700 transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <Heart className="w-5 h-5 text-rose-500 fill-rose-500 animate-pulse" />
-              Explore Human Heart Lab (Grades 7–9)
-            </button>
-            <button
-              onClick={() => onNavigate('teacher')}
-              className="px-5 py-3.5 bg-transparent hover:bg-slate-800 text-slate-300 hover:text-white font-semibold text-sm rounded-xl border border-slate-700/80 transition-all flex items-center gap-1.5"
-            >
-              <Users className="w-4 h-4 text-teal-400" />
-              Teacher View
-            </button>
-          </div>
-
-          {/* Quick Pillar Bullets */}
-          <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto text-left">
-            <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-              <span className="text-teal-400 font-extrabold text-lg block">Grades 5–9</span>
-              <span className="text-xs text-slate-300">Curriculum-aligned STEM modules</span>
-            </div>
-            <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-              <span className="text-cyan-400 font-extrabold text-lg block">Interactive 2D</span>
-              <span className="text-xs text-slate-300">Active simulations & blood flow</span>
-            </div>
-            <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-              <span className="text-emerald-400 font-extrabold text-lg block">AI Mentor</span>
-              <span className="text-xs text-slate-300">Socratic Q&A with real analogies</span>
-            </div>
-            <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-              <span className="text-amber-400 font-extrabold text-lg block">Instant Feedback</span>
-              <span className="text-xs text-slate-300">Self-paced quizzes & explanations</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Laboratory Module Showcase */}
-      <section className="py-14 px-4 sm:px-6 lg:px-8 bg-slate-50 border-b border-slate-200">
-        <div className="max-w-6xl mx-auto">
-          <div className="bg-white rounded-3xl p-6 sm:p-10 shadow-md border border-slate-200 flex flex-col lg:flex-row items-center justify-between gap-8">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
-                  Featured Interactive Laboratory
-                </span>
-                <span className="text-xs font-semibold text-slate-500">Grades 7–9 Life Science</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-                Explore the Human Heart: The Double-Pump Engine
-              </h2>
-              <p className="text-sm sm:text-base text-slate-600 mt-3 leading-relaxed">
-                Step inside the human circulatory system. Click and inspect the four chambers—Right Atrium, Right Ventricle, Left Atrium, and Left Ventricle—and follow the journey of blood from the vena cava through the lungs and out the mighty aorta!
-              </p>
-
-              <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="font-bold text-slate-800 block">4 Anatomical Chambers</span>
-                  <span className="text-slate-500">Labeled cross-section & muscle wall thickness</span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="font-bold text-slate-800 block">Dual Circulation</span>
-                  <span className="text-slate-500">Deoxygenated (blue) vs Oxygenated (red) paths</span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="font-bold text-slate-800 block">Pulse Simulation</span>
-                  <span className="text-slate-500">Adjust BPM from 50 to 160 with synthesized audio</span>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <span className="font-bold text-slate-800 block">Formative Quiz</span>
-                  <span className="text-slate-500">5 multiple-choice questions with mistake breakdowns</span>
-                </div>
-              </div>
-
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <button
-                  onClick={() => onNavigate('heart-lab')}
-                  className="px-6 py-3 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  <Play className="w-4 h-4 fill-white" />
-                  Launch Heart Lab
-                </button>
-                <button
-                  onClick={() => onNavigate('quiz')}
-                  className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-xl border border-slate-300 transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-teal-600" />
-                  Take Heart Quiz
-                </button>
-              </div>
-            </div>
-
-            {/* Visual Teaser */}
-            <div className="w-full lg:w-96 flex flex-col items-center justify-center p-6 bg-gradient-to-b from-slate-900 to-teal-950 rounded-2xl text-center text-white border border-teal-500/30 shadow-inner">
-              <div className="w-24 h-24 rounded-full bg-rose-500/20 border-2 border-rose-400 flex items-center justify-center mb-3 animate-pulse">
-                <Heart className="w-12 h-12 text-rose-500 fill-rose-500" />
-              </div>
-              <h3 className="font-bold text-base text-white">Interactive 2D Heart Cross-Section</h3>
-              <p className="text-xs text-slate-300 mt-1 max-w-xs">
-                Clickable pins, animated blood flow arrows, valve check mechanisms, and real-time audio heartbeat.
-              </p>
-              <span className="mt-3 px-3 py-1 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                Ready to Explore
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4 Interactive Subject Cards */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-50 text-teal-700 border border-teal-200">
-              VEHA Curriculum Library
-            </span>
-            <h2 className="text-3xl font-extrabold text-slate-900 mt-3">
-              Explore STEM Subjects for Grades 5–9
-            </h2>
-            <p className="text-sm sm:text-base text-slate-600 mt-2 max-w-2xl mx-auto">
-              Interactive modules designed to bridge the gap between classroom textbooks and practical lab experiments.
+    <div className="bg-[#F7F8F7] text-slate-900">
+      {/* Hero Section: Focused Von Restorff CTA + Daylight Lab Image */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-12 lg:pt-16 lg:pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+          <div className="lg:col-span-6 flex flex-col justify-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700 mb-4">
+              Science-Backed STEM Studio · Grades 5–9
             </p>
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.65rem] font-bold tracking-[-0.03em] leading-[1.04] text-slate-900 text-balance mb-5">
+              See it. Experiment with it. Master it faster.
+            </h1>
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mb-8">
+              Built around how students actually remember: pair color-coded Bio Science, Chemistry, Physics, and Math lessons with live 2D/3D experiments and instant topic-wise quizzes.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-5">
+              <button
+                type="button"
+                onClick={() => onNavigate('heart-lab')}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-slate-900 hover:bg-teal-800 text-white text-sm font-semibold transition-colors"
+              >
+                Start an Experiment
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('quiz')}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-800 hover:text-teal-950 transition-colors"
+              >
+                Take Topic Quiz ({ALL_SUBJECTS_QUIZ_QUESTIONS.length}Q)
+                <ArrowUpRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 flex">
+            <div className="relative w-full min-h-[280px] sm:min-h-[360px] lg:min-h-[430px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-200">
+              <img
+                src={heroStemAtrium}
+                alt="Bright daylight STEM laboratory studio with botanical specimens, glass prisms, and study models"
+                referrerPolicy="no-referrer"
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Hairline Metric Strip */}
+      <section className="border-y border-slate-200/80 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-8">
+            <div>
+              <p className="font-display text-3xl font-bold text-slate-900 tabular-nums">
+                {OFFICIAL_CLOUD_LESSONS.length}
+              </p>
+              <p className="text-sm text-slate-500 mt-0.5">Free cloud STEM lessons</p>
+            </div>
+            <div>
+              <p className="font-display text-3xl font-bold text-slate-900 tabular-nums">
+                {ALL_TOPIC_LABS.length}
+              </p>
+              <p className="text-sm text-slate-500 mt-0.5">Topic-wise 2D & 3D labs</p>
+            </div>
+            <div>
+              <p className="font-display text-3xl font-bold text-slate-900 tabular-nums">
+                {ALL_SUBJECTS_QUIZ_QUESTIONS.length}
+              </p>
+              <p className="text-sm text-slate-500 mt-0.5">Diagnostic quiz questions</p>
+            </div>
+            <div>
+              <p className="font-display text-3xl font-bold text-slate-900 tabular-nums">
+                4
+              </p>
+              <p className="text-sm text-slate-500 mt-0.5">Color-coded disciplines</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Subject Spatial Contiguity Showcase: Lesson + Lab + Quiz side-by-side */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 mb-2">
+              Semantic Color Encoding
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">
+              Pick your subject path
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('dashboard')}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-teal-800 transition-colors"
+          >
+            Browse all {OFFICIAL_CLOUD_LESSONS.length} lessons
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {subjectCards.map((subject) => {
+            const counts = getCounts(subject.id);
+            return (
+              <article
+                key={subject.id}
+                className={`group bg-white border border-slate-200 border-t-4 ${subject.topBorder} rounded-2xl overflow-hidden flex flex-col hover:border-slate-300 hover:-translate-y-0.5 transition-all duration-200`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onOpenLabTopic(subject.sampleTopics[0].id)}
+                  className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 block text-left"
+                >
+                  <img
+                    src={subject.image}
+                    alt={`${subject.name} laboratory visual`}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </button>
+
+                <div className="p-5 flex-1 flex flex-col">
+                  <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                    <h3 className="font-display text-xl font-bold text-slate-900">
+                      {subject.name}
+                    </h3>
+                    <span className={`text-xs font-semibold tabular-nums ${subject.accentText}`}>
+                      {counts.labs} labs · {counts.quizzes}Q
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-600 leading-relaxed mb-4">
+                    {subject.description}
+                  </p>
+
+                  {/* Quick Topic Experiment Launchers */}
+                  <div className="space-y-1.5 mb-5 flex-1">
+                    {subject.sampleTopics.map((topic) => (
+                      <button
+                        key={topic.id}
+                        type="button"
+                        onClick={() => onOpenLabTopic(topic.id)}
+                        className="w-full flex items-center justify-between text-xs font-medium text-slate-700 hover:text-slate-950 py-1.5 border-b border-slate-100 last:border-b-0 transition-colors"
+                      >
+                        <span>{topic.label}</span>
+                        <ArrowUpRight className={`w-3.5 h-3.5 ${subject.accentText}`} />
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Direct 3-Way Contiguity Actions */}
+                  <div className="grid grid-cols-3 gap-1.5 pt-3 border-t border-slate-100 text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => onOpenLessonsBySubject(subject.id)}
+                      className="py-1.5 rounded-lg text-center text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                      Lessons
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenLabTopic(subject.sampleTopics[0].id)}
+                      className={`py-1.5 rounded-lg text-center ${subject.accentText} hover:bg-slate-50 transition-colors`}
+                    >
+                      Labs
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenQuizBySubject(subject.id)}
+                      className="py-1.5 rounded-lg text-center text-slate-900 hover:bg-slate-100 transition-colors"
+                    >
+                      Quiz
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Cognitive Learning Cycle Band (Why This Works Scientifically) */}
+      <section className="bg-slate-900 text-white py-16 lg:py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-400 mb-2">
+              Designed Around Learning Science
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white text-balance">
+              Four proven steps that help students actually remember
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Subject 1: Biology */}
-            <div
-              onClick={() => onNavigate('dashboard')}
-              className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
-            >
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mb-4 group-hover:scale-110 transition-transform">
-                  <Heart className="w-6 h-6 text-emerald-600" />
+            {LEARNING_SCIENCE_STEPS.map((step) => {
+              const Icon = step.icon;
+              return (
+                <div
+                  key={step.number}
+                  className="p-6 rounded-2xl bg-slate-800/70 border border-slate-700/80 flex flex-col"
+                >
+                  <div className="flex items-center justify-between mb-5">
+                    <span className="font-mono text-xs font-medium text-teal-400">
+                      {step.number}
+                    </span>
+                    <Icon className="w-5 h-5 text-slate-300" />
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-white mb-1">
+                    {step.title}
+                  </h3>
+                  <p className="text-xs font-medium text-teal-300/90 mb-3">
+                    {step.principle}
+                  </p>
+                  <p className="text-sm text-slate-300 leading-relaxed">
+                    {step.description}
+                  </p>
                 </div>
-                <h3 className="text-xl font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                  Biology & Life Science
-                </h3>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  Circulatory system, heart chambers, plant photosynthesis, cell organelles, and human respiration.
-                </p>
-              </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-700">
-                <span>4 Modules • Active Lab</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+      {/* Cloud Library Editorial Band */}
+      <section className="bg-white border-b border-slate-200/80 py-16 lg:py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-teal-700 mb-2">
+                Free Cloud Access
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance mb-4">
+                Read free anywhere. Sync notes across devices.
+              </h2>
+              <p className="text-slate-600 leading-relaxed mb-6">
+                All {OFFICIAL_CLOUD_LESSONS.length} official STEM lessons are open without a paywall. Sign in with Google anytime to bookmark lessons, save personal notes, track progress, or publish new free lessons for classmates.
+              </p>
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold transition-colors"
+                >
+                  Open Cloud Library
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('notes')}
+                  className="text-sm font-semibold text-slate-700 hover:text-teal-800"
+                >
+                  View Study Notes
+                </button>
               </div>
             </div>
-
-            {/* Subject 2: Chemistry */}
-            <div
-              onClick={() => onNavigate('dashboard')}
-              className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-purple-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
-            >
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-600 mb-4 group-hover:scale-110 transition-transform">
-                  <FlaskConical className="w-6 h-6 text-purple-600" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-900 group-hover:text-purple-700 transition-colors">
-                  Chemistry & Matter
-                </h3>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  Acids and bases pH scale, states of matter, atomic shells, and periodic table element classification.
-                </p>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-purple-700">
-                <span>3 Modules • pH Simulator</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </div>
-
-            {/* Subject 3: Physics */}
-            <div
-              onClick={() => onNavigate('dashboard')}
-              className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-amber-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
-            >
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mb-4 group-hover:scale-110 transition-transform">
-                  <Atom className="w-6 h-6 text-amber-600" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
-                  Physics & Energy
-                </h3>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  Electric circuits, series vs parallel breadboards, light optics and ray refraction, and Newton's laws.
-                </p>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-700">
-                <span>3 Modules • Circuit Builder</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </div>
-            </div>
-
-            {/* Subject 4: Mathematics */}
-            <div
-              onClick={() => onNavigate('dashboard')}
-              className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs hover:border-sky-500 hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group"
-            >
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600 mb-4 group-hover:scale-110 transition-transform">
-                  <Calculator className="w-6 h-6 text-sky-600" />
-                </div>
-                <h3 className="text-xl font-bold text-slate-900 group-hover:text-sky-700 transition-colors">
-                  Applied Mathematics
-                </h3>
-                <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  Proportions in laboratory solutions, distance-time velocity curves, and scientific data graphing.
-                </p>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-700">
-                <span>2 Modules • Interactive Graphs</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            <div className="lg:col-span-7">
+              <div className="relative aspect-[16/9] rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
+                <img
+                  src={cloudLibraryBanner}
+                  alt="Students studying open STEM lessons on laptop and tablet in a sunlit modern room"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Connected Workspace Directory */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+        <div className="max-w-2xl mb-10">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 mb-2">
+            Complete Learning Toolkit
+          </p>
+          <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">
+            Everything connected in one calm studio
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {WORKSPACE_MODULES.map((mod) => {
+            const Icon = mod.icon;
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                onClick={() => onNavigate(mod.id)}
+                className="group text-left flex items-start gap-4 p-5 rounded-xl border border-slate-200 bg-white hover:border-teal-400 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 group-hover:bg-teal-700 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                  <Icon className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3 className="font-display text-lg font-bold text-slate-900 mb-1 flex items-center gap-1">
+                    {mod.title}
+                    <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700 transition-colors" />
+                  </h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    {mod.description}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
         </div>
       </section>
     </div>
   );
-};
+}

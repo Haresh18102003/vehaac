@@ -12,7 +12,15 @@ import {
   Zap, 
   RotateCcw,
   Lightbulb,
-  Compass
+  Compass,
+  Volume2,
+  VolumeX,
+  Copy,
+  Check,
+  Atom,
+  Flame,
+  Brain,
+  Calculator
 } from 'lucide-react';
 
 interface AIAssistantProps {
@@ -20,12 +28,57 @@ interface AIAssistantProps {
   onClearInitialPrompt?: () => void;
 }
 
-const SAMPLE_QUESTIONS = [
-  'Why is the left ventricle muscle so much thicker than the right?',
-  'Why do people think blood is blue in our veins?',
-  'What causes the "lub-dub" sound of our heartbeat?',
-  'Why does our heart beat so fast when we run or get excited?',
-  'Explain the human circulatory system like a city delivery network!',
+interface TopicQuestions {
+  category: string;
+  icon: string;
+  questions: string[];
+}
+
+const TOPIC_CATEGORIES: TopicQuestions[] = [
+  {
+    category: 'Biology',
+    icon: 'Brain',
+    questions: [
+      'Why is the left ventricle muscle so much thicker than the right?',
+      'How do chloroplasts convert sunlight and water into glucose?',
+      'How does the 10% energy pyramid rule work in ecosystems?',
+      'Why do enzymes stop working when temperature exceeds 60°C?',
+      'Explain the DNA double helix and how base pairs match up.'
+    ]
+  },
+  {
+    category: 'Chemistry',
+    icon: 'Flame',
+    questions: [
+      'Why is pH 7 considered neutral on the pH scale?',
+      'How do ionic bonds differ from covalent bonds?',
+      'How do you balance CH₄ + O₂ → CO₂ + H₂O?',
+      'How do mole ratios determine the limiting reactant in 2H₂ + O₂ → 2H₂O?',
+      'Why is water a polar molecule with surface tension?'
+    ]
+  },
+  {
+    category: 'Physics',
+    icon: 'Atom',
+    questions: [
+      'Explain Ohm’s Law and how voltage affects bulb brightness.',
+      'How do you tell acceleration from a distance-time motion graph?',
+      'How does an inclined plane give mechanical advantage?',
+      'Why does frequency change pitch while amplitude changes loudness in sound waves?',
+      'How does gravity keep planets in elliptical orbits?'
+    ]
+  },
+  {
+    category: 'Mathematics',
+    icon: 'Calculator',
+    questions: [
+      'What are Platonic solids and how does Euler’s formula work?',
+      'How do you find the resultant of two perpendicular vectors?',
+      'What do slope (m) and y-intercept (b) mean in y = mx + b?',
+      'How do you calculate compound odds using a probability tree?',
+      'What is the difference between independent and dependent events?'
+    ]
+  }
 ];
 
 export const AIAssistant: React.FC<AIAssistantProps> = ({ initialPrompt, onClearInitialPrompt }) => {
@@ -35,12 +88,13 @@ export const AIAssistant: React.FC<AIAssistantProps> = ({ initialPrompt, onClear
       sender: 'assistant',
       text: `👋 **Hello! I'm VehaBot, your STEM Science Mentor.**
 
-I'm here to explain science in simple, fun, and easy-to-understand ways for Grades 5–9! 
+I'm here to explain science and math concepts in simple, lively, and easy-to-understand ways for Grades 5–9! 
 
 You can ask me about:
-- **Human Biology & Anatomy** (The heart, lungs, cells, digestion)
-- **Physics & Chemistry** (Circuits, forces, acids, molecules)
-- **Mathematics** (Ratios, graphing, fractions)
+- **Biology** (Heart, lungs, cells, DNA, photosynthesis, energy pyramids, enzymes)
+- **Chemistry** (pH scale, states of matter, atoms, bonding, balancing equations, stoichiometry)
+- **Physics** (Circuits, optics, Newton’s laws, motion graphs, simple machines, sound & EM waves)
+- **Mathematics** (Platonic solids, vectors, linear functions y = mx + b, probability trees)
 
 What are you curious about today? Pick a quick question below or type your own!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -52,7 +106,9 @@ What are you curious about today? Pick a quick question below or type your own!`
   const [inputText, setInputText] = useState<string>('');
   const [gradeLevel, setGradeLevel] = useState<GradeLevel>(7);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [demoModeOnly, setDemoModeOnly] = useState<boolean>(false);
+  const [selectedCategory, setSelectedCategory] = useState<string>('Biology');
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [backendStatus, setBackendStatus] = useState<{ hasApiKey: boolean; checked: boolean }>({
     hasApiKey: false,
     checked: false,
@@ -78,7 +134,7 @@ What are you curious about today? Pick a quick question below or type your own!`
       });
   }, []);
 
-  // Handle incoming initial prompt from other pages (e.g. Heart Lab)
+  // Handle incoming initial prompt from other pages (e.g. Virtual Labs, Notes)
   useEffect(() => {
     if (initialPrompt && initialPrompt.trim()) {
       handleSendMessage(initialPrompt);
@@ -91,6 +147,34 @@ What are you curious about today? Pick a quick question below or type your own!`
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
+
+  // Handle Speech Synthesis
+  const handleSpeak = (msgId: string, text: string) => {
+    if (!('speechSynthesis' in window)) return;
+
+    if (speakingMessageId === msgId) {
+      window.speechSynthesis.cancel();
+      setSpeakingMessageId(null);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    // Strip markdown formatting for cleaner speech
+    const cleanText = text.replace(/[*#💡🔍🤔]/g, '').trim();
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.rate = 1.0;
+    utterance.pitch = 1.05;
+    utterance.onend = () => setSpeakingMessageId(null);
+    utterance.onerror = () => setSpeakingMessageId(null);
+    setSpeakingMessageId(msgId);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const handleCopy = (id: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputText).trim();
@@ -108,77 +192,85 @@ What are you curious about today? Pick a quick question below or type your own!`
     setIsLoading(true);
 
     try {
-      // If user toggled Demo Mode explicitly, send request or use offline logic
+      const historyPayload = messages
+        .filter((m) => m.id !== 'welcome' && !m.isError)
+        .slice(-6)
+        .map((m) => ({
+          role: m.sender === 'user' ? 'user' : 'model',
+          content: m.text.slice(0, 2000),
+        }));
+
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: text,
           gradeLevel: `Grade ${gradeLevel}`,
-          history: messages
-            .filter((m) => m.id !== 'welcome')
-            .map((m) => ({
-              role: m.sender === 'user' ? 'user' : 'model',
-              content: m.text,
-            })),
+          history: historyPayload,
         }),
       });
 
+      const data = await response.json().catch(() => ({}));
+
       if (!response.ok) {
-        throw new Error(`HTTP error ${response.status}`);
+        const errorText =
+          typeof data?.error === 'string' && data.error.trim().length > 0
+            ? data.error
+            : `Request failed (HTTP ${response.status}). Please try again.`;
+        throw new Error(errorText);
       }
 
-      const data = await response.json();
       const botMsg: ChatMessage = {
         id: `bot-${Date.now()}`,
         sender: 'assistant',
-        text: data.reply || 'Here is an explanation of that concept...',
+        text: data.reply || 'No response received. Please try asking again.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         source: data.source,
         isDemo: data.isDemo,
       };
 
       setMessages((prev) => [...prev, botMsg]);
-    } catch (err) {
-      // Graceful local pedagogical fallback
-      const fallbackMsg: ChatMessage = {
-        id: `bot-fallback-${Date.now()}`,
+    } catch (err: unknown) {
+      const errorMessage =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to reach VehaBot right now. Please check your connection and try again.';
+
+      const errorMsg: ChatMessage = {
+        id: `bot-error-${Date.now()}`,
         sender: 'assistant',
-        text: `**Verified STEM Concept Explanation:**
-
-Great science question! In the human circulatory system, your heart works as two synchronized pumps side-by-side. The right side receives oxygen-depleted blood from your muscles and sends it to your lungs to pick up oxygen. The left side receives this oxygen-rich blood and pumps it forcefully through your aorta to supply your brain and all your tissues.
-
-💡 **Everyday Analogy:**
-Think of the heart like a recharging station. When your phone's battery is empty (deoxygenated blood), it goes to the charger (lungs) to recharge. Once it is 100% full (oxygenated blood), it can power all your apps (organs and muscles) again!
-
-🔍 **Lab Hint:**
-Explore our interactive 2D heart diagram to see the blue and red arrows in action!`,
+        text: errorMessage,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isDemo: true,
-        source: 'pedagogical-knowledge-base',
+        isError: true,
       };
-      setMessages((prev) => [...prev, fallbackMsg]);
+      setMessages((prev) => [...prev, errorMsg]);
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleResetChat = () => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMessageId(null);
     setMessages([
       {
         id: 'welcome',
         sender: 'assistant',
-        text: `👋 **Chat reset!** What science question can I help you explore next?`,
+        text: `👋 **Chat reset!** What STEM topic can I help you explore next? Ask about Biology, Chemistry, Physics, or Mathematics!`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         isDemo: true,
       },
     ]);
   };
 
+  const activeQuestions = TOPIC_CATEGORIES.find((c) => c.category === selectedCategory)?.questions || [];
+
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col h-[calc(100vh-140px)] min-h-[640px]">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col h-[calc(100vh-140px)] min-h-[640px]">
       {/* Header Card */}
-      <div className="bg-gradient-to-r from-slate-900 to-teal-950 text-white rounded-2xl p-5 shadow-sm mb-4 border border-teal-500/20 shrink-0">
+      <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm mb-3 sm:mb-4 border border-teal-500/20 shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-300">
@@ -192,13 +284,13 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
                 </span>
               </div>
               <p className="text-xs text-slate-300 mt-0.5">
-                Ask any science question to receive simple explanations, everyday analogies, and helpful hints.
+                Instant interactive science mentor providing Socratic explanations, everyday analogies, and lab hints.
               </p>
             </div>
           </div>
 
           {/* Configuration Controls: Grade level & Mode */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
             {/* Grade Level Dropdown */}
             <div className="flex items-center gap-1.5 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
               <span className="text-slate-400 font-medium">Target Level:</span>
@@ -219,17 +311,17 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
             <div className="flex items-center gap-1.5 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
               <span
                 className={`w-2 h-2 rounded-full ${
-                  backendStatus.hasApiKey ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                  backendStatus.hasApiKey ? 'bg-emerald-400' : 'bg-teal-400'
                 }`}
               />
               <span className="text-slate-200 font-medium">
-                {backendStatus.hasApiKey ? 'Live Gemini 3.8 Flash' : 'Demo Mode (STEM Engine)'}
+                {backendStatus.hasApiKey ? 'Live Gemini AI' : 'STEM Pedagogical Engine'}
               </span>
             </div>
 
             <button
               onClick={handleResetChat}
-              className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all"
+              className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all cursor-pointer"
               title="Reset Chat History"
             >
               <RotateCcw className="w-4 h-4" />
@@ -239,13 +331,13 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
       </div>
 
       {/* Messages Scroll Area */}
-      <div className="flex-1 bg-white rounded-2xl shadow-xs border border-slate-200 p-4 sm:p-6 overflow-y-auto space-y-4">
+      <div className="flex-1 bg-white rounded-2xl shadow-xs border border-slate-200 p-3 sm:p-5 overflow-y-auto space-y-4">
         {messages.map((msg) => {
           const isUser = msg.sender === 'user';
           return (
             <div
               key={msg.id}
-              className={`flex items-start gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
+              className={`flex items-start gap-2.5 sm:gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
             >
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
@@ -257,18 +349,20 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
                 {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
               </div>
 
-              <div className={`max-w-[85%] sm:max-w-[75%]`}>
+              <div className="max-w-[88%] sm:max-w-[78%]">
                 <div
-                  className={`p-4 rounded-2xl text-sm leading-relaxed ${
+                  className={`p-3.5 sm:p-4 rounded-2xl text-sm leading-relaxed ${
                     isUser
                       ? 'bg-slate-900 text-white rounded-tr-xs'
+                      : msg.isError
+                      ? 'bg-rose-50 text-rose-800 border border-rose-200 rounded-tl-xs shadow-xs'
                       : 'bg-slate-50 text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-xs'
                   }`}
                 >
                   {/* Clean Markdown-like rendering */}
                   <div className="whitespace-pre-wrap space-y-2">
                     {msg.text.split('\n\n').map((paragraph, pIdx) => {
-                      if (paragraph.startsWith('**') || paragraph.includes('💡') || paragraph.includes('🔍')) {
+                      if (paragraph.startsWith('**') || paragraph.includes('💡') || paragraph.includes('🔍') || paragraph.includes('🤔')) {
                         return (
                           <div key={pIdx} className="font-medium text-slate-800">
                             {paragraph}
@@ -280,22 +374,61 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
                   </div>
                 </div>
 
-                {/* Footer details */}
+                {/* Footer details: timestamp, audio read, copy */}
                 <div
                   className={`mt-1 flex items-center gap-2 text-[11px] text-slate-400 px-1 ${
-                    isUser ? 'justify-end' : 'justify-start'
+                    isUser ? 'justify-end' : 'justify-between'
                   }`}
                 >
-                  <span>{msg.timestamp}</span>
-                  {!isUser && msg.isDemo && (
-                    <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-medium">
-                      Demo Knowledge Mode
-                    </span>
-                  )}
-                  {!isUser && !msg.isDemo && msg.source === 'gemini-3.8-flash' && (
-                    <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-medium flex items-center gap-0.5">
-                      <Sparkles className="w-2.5 h-2.5" /> Gemini AI
-                    </span>
+                  <div className="flex items-center gap-2">
+                    <span>{msg.timestamp}</span>
+                    {!isUser && msg.isError && (
+                      <span className="px-1.5 py-0.2 rounded bg-rose-100 text-rose-700 font-medium flex items-center gap-0.5">
+                        <AlertCircle className="w-2.5 h-2.5" /> Request Error
+                      </span>
+                    )}
+                    {!isUser && msg.source === 'gemini-helium' && (
+                      <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-medium flex items-center gap-0.5">
+                        <Sparkles className="w-2.5 h-2.5" /> Gemini AI
+                      </span>
+                    )}
+                    {!isUser && msg.source === 'pedagogical-knowledge-base' && (
+                      <span className="px-1.5 py-0.2 rounded bg-teal-100 text-teal-800 font-medium">
+                        STEM Curriculum Verified
+                      </span>
+                    )}
+                  </div>
+
+                  {!isUser && (
+                    <div className="flex items-center gap-1">
+                      {/* Audio Read-Aloud Button */}
+                      <button
+                        onClick={() => handleSpeak(msg.id, msg.text)}
+                        className={`p-1 rounded hover:bg-slate-100 transition-colors cursor-pointer ${
+                          speakingMessageId === msg.id ? 'text-teal-600 bg-teal-50' : 'text-slate-400'
+                        }`}
+                        title={speakingMessageId === msg.id ? 'Stop Speaking' : 'Read Aloud'}
+                      >
+                        {speakingMessageId === msg.id ? (
+                          <VolumeX className="w-3.5 h-3.5" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      {/* Copy Answer Button */}
+                      <button
+                        onClick={() => handleCopy(msg.id, msg.text)}
+                        className="p-1 rounded hover:bg-slate-100 text-slate-400 transition-colors cursor-pointer"
+                        title="Copy Response"
+                      >
+                        {copiedId === msg.id ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -309,13 +442,13 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
             <div className="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
               <Bot className="w-4 h-4" />
             </div>
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 rounded-tl-xs flex items-center gap-2 text-xs text-slate-500 font-medium">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 rounded-tl-xs flex items-center gap-2 text-xs text-slate-600 font-medium shadow-xs">
               <div className="flex space-x-1">
                 <span className="w-2 h-2 bg-teal-500 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
                 <span className="w-2 h-2 bg-teal-500 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
                 <span className="w-2 h-2 bg-teal-500 rounded-full animate-bounce"></span>
               </div>
-              <span>VehaBot is preparing an age-appropriate STEM explanation...</span>
+              <span>VehaBot is preparing an age-appropriate STEM explanation with analogies...</span>
             </div>
           </div>
         )}
@@ -323,25 +456,45 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Prompt Suggestions Chips */}
-      <div className="mt-3 overflow-x-auto pb-1 flex items-center gap-2 select-none no-scrollbar">
-        <span className="text-xs font-bold text-slate-500 shrink-0 flex items-center gap-1">
-          <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-          Quick Ask:
-        </span>
-        {SAMPLE_QUESTIONS.map((question, qIdx) => (
-          <button
-            key={qIdx}
-            onClick={() => handleSendMessage(question)}
-            className="text-xs bg-slate-100 hover:bg-teal-50 hover:text-teal-700 hover:border-teal-300 text-slate-700 px-3 py-1.5 rounded-full border border-slate-200 whitespace-nowrap transition-all shrink-0 cursor-pointer"
-          >
-            {question}
-          </button>
-        ))}
+      {/* Subject Tabs & Quick Ask Suggestions */}
+      <div className="mt-3 bg-white p-2.5 rounded-xl border border-slate-200 shadow-xs">
+        {/* Subject Category Selector */}
+        <div className="flex items-center gap-1.5 pb-2 border-b border-slate-100 overflow-x-auto no-scrollbar">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1">
+            <Lightbulb className="w-3 h-3 text-amber-500" />
+            Explore:
+          </span>
+          {TOPIC_CATEGORIES.map((cat) => (
+            <button
+              key={cat.category}
+              onClick={() => setSelectedCategory(cat.category)}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                selectedCategory === cat.category
+                  ? 'bg-teal-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {cat.category}
+            </button>
+          ))}
+        </div>
+
+        {/* Quick Questions under selected subject */}
+        <div className="pt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar select-none">
+          {activeQuestions.map((question, qIdx) => (
+            <button
+              key={qIdx}
+              onClick={() => handleSendMessage(question)}
+              className="text-xs bg-slate-50 hover:bg-teal-50 hover:text-teal-700 hover:border-teal-300 text-slate-700 px-3 py-1.5 rounded-full border border-slate-200 whitespace-nowrap transition-all shrink-0 cursor-pointer"
+            >
+              {question}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Message Input Box */}
-      <div className="mt-2 pt-2">
+      <div className="mt-2">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -353,7 +506,7 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder="Ask a science question (e.g. Why are veins blue under skin? How does the heart valve work?)"
+            placeholder="Ask any science or math question (e.g. Why is the left ventricle thicker? How does Ohm's Law work?)"
             className="w-full pl-4 pr-12 py-3.5 rounded-xl border border-slate-300 bg-white shadow-xs text-sm text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
             disabled={isLoading}
           />
@@ -363,7 +516,7 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
             className={`absolute right-2 p-2 rounded-lg transition-all ${
               !inputText.trim() || isLoading
                 ? 'text-slate-300 cursor-not-allowed'
-                : 'bg-teal-600 hover:bg-teal-700 text-white shadow-xs'
+                : 'bg-teal-600 hover:bg-teal-700 text-white shadow-xs cursor-pointer'
             }`}
             title="Send Question"
           >
@@ -371,7 +524,7 @@ Explore our interactive 2D heart diagram to see the blue and red arrows in actio
           </button>
         </form>
         <p className="text-[11px] text-slate-400 mt-1 text-center">
-          VehaBot simplifies STEM concepts for Grades 5–9. Review answers with your classroom teacher.
+          VehaBot simplifies STEM concepts for Grades 5–9. Use read-aloud or test sample questions across all subjects!
         </p>
       </div>
     </div>

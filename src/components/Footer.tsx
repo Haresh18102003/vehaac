@@ -1,130 +1,119 @@
 import React from 'react';
+import { Atom } from 'lucide-react';
 import { NavTab } from '../types';
-import { Heart, Sparkles, BookOpen, Users, CheckCircle2, ShieldCheck } from 'lucide-react';
 
 interface FooterProps {
   onNavigate: (tab: NavTab) => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+export function Footer({ onNavigate }: FooterProps) {
   return (
-    <footer className="bg-slate-950 text-slate-400 text-xs border-t border-slate-800/80 mt-auto">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-          {/* Brand & Mission */}
-          <div className="md:col-span-2">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-lg bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-300">
-                <Heart className="w-4 h-4 text-teal-400 fill-rose-600 animate-pulse" />
-              </div>
-              <span className="font-extrabold text-white text-base tracking-tight">
+    <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 pb-20 md:pb-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-slate-800">
+          <div className="md:col-span-5">
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="flex items-center gap-2.5 mb-4 focus:outline-none"
+            >
+              <span className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center">
+                <Atom className="w-4.5 h-4.5" />
+              </span>
+              <span className="font-display text-lg font-bold tracking-tight text-white">
                 VEHA
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 px-2 py-0.5 rounded border border-teal-400/30">
-                Grades 5–9
-              </span>
-            </div>
-            <p className="text-slate-400 text-xs leading-relaxed max-w-md">
-              <strong className="text-slate-200">Virtual Experimental Hub for Academics.</strong> Our mission is to make practical, inquiry-based STEM education accessible to every middle-school learner worldwide through interactive labs, 2D/3D simulations, and AI-assisted tutoring.
+            </button>
+            <p className="text-sm text-slate-400 leading-relaxed max-w-sm">
+              Virtual Experimental Hub for Academics. Free cloud STEM lessons, interactive 2D and 3D science labs, comprehensive study notes, and guided practice for Grades 5–9.
             </p>
-            <div className="mt-4 flex items-center gap-2 text-[11px] text-teal-400 font-semibold">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Safe for Classrooms • No Data Harvesting • Ad-Free</span>
-            </div>
           </div>
 
-          {/* Quick Modules */}
-          <div>
-            <h4 className="font-bold text-white uppercase tracking-wider text-[11px] mb-3">
-              STEM Laboratories
+          <div className="md:col-span-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">
+              Explore
             </h4>
-            <ul className="space-y-2">
+            <ul className="space-y-2.5 text-sm">
               <li>
                 <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="text-slate-300 hover:text-white transition-colors"
+                >
+                  Free Cloud Lessons
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('heart-lab')}
-                  className="hover:text-teal-300 transition-colors text-left"
+                  className="text-slate-300 hover:text-white transition-colors"
                 >
-                  Explore the Human Heart (Active Lab)
+                  2D & 3D Virtual Labs
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => onNavigate('dashboard')}
-                  className="hover:text-teal-300 transition-colors text-left"
+                  type="button"
+                  onClick={() => onNavigate('3d-videos')}
+                  className="text-slate-300 hover:text-white transition-colors"
                 >
-                  Acids & Bases pH Scale
+                  3D Video Studio
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => onNavigate('dashboard')}
-                  className="hover:text-teal-300 transition-colors text-left"
+                  type="button"
+                  onClick={() => onNavigate('notes')}
+                  className="text-slate-300 hover:text-white transition-colors"
                 >
-                  Series & Parallel Circuits
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => onNavigate('dashboard')}
-                  className="hover:text-teal-300 transition-colors text-left"
-                >
-                  Plant Photosynthesis Engine
+                  Study Notes
                 </button>
               </li>
             </ul>
           </div>
 
-          {/* Platform Sections */}
-          <div>
-            <h4 className="font-bold text-white uppercase tracking-wider text-[11px] mb-3">
-              Platform Features
+          <div className="md:col-span-4">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">
+              Practice & Teaching
             </h4>
-            <ul className="space-y-2">
+            <ul className="space-y-2.5 text-sm">
               <li>
                 <button
-                  onClick={() => onNavigate('dashboard')}
-                  className="hover:text-teal-300 transition-colors text-left"
-                >
-                  Student Course Hub
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => onNavigate('ai-mentor')}
-                  className="hover:text-teal-300 transition-colors text-left"
-                >
-                  VehaBot AI Mentor (Socratic Q&A)
-                </button>
-              </li>
-              <li>
-                <button
+                  type="button"
                   onClick={() => onNavigate('quiz')}
-                  className="hover:text-teal-300 transition-colors text-left"
+                  className="text-slate-300 hover:text-white transition-colors"
                 >
-                  Formative Heart Quiz
+                  All-Subjects STEM Quiz
                 </button>
               </li>
               <li>
                 <button
-                  onClick={() => onNavigate('teacher')}
-                  className="hover:text-teal-300 transition-colors text-left"
+                  type="button"
+                  onClick={() => onNavigate('ai-mentor')}
+                  className="text-slate-300 hover:text-white transition-colors"
                 >
-                  Teacher Insights & Standards
+                  AI Science Mentor
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('teacher')}
+                  className="text-slate-300 hover:text-white transition-colors"
+                >
+                  Teacher Insights
                 </button>
               </li>
             </ul>
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
-          <p>© {new Date().getFullYear()} VEHA – Virtual Experimental Hub for Academics. "Learn by Exploring".</p>
-          <div className="flex items-center gap-4">
-            <span>Next Generation Science Standards (NGSS MS-LS1-3)</span>
-            <span>Middle School STEM Curriculum</span>
-          </div>
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+          <span>© {new Date().getFullYear()} VEHA · Free Open STEM Access</span>
+          <span>Biology · Chemistry · Physics · Mathematics</span>
         </div>
       </div>
     </footer>
   );
-};
+}

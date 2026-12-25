@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "CloudLesson": {
+      "title": "CloudLesson",
+      "description": "A free, publicly readable STEM lesson stored in Firestore for cross-device access across Grades 5-9.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "URL-safe unique identifier for the lesson."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 140,
+          "description": "Clear lesson title."
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["biology", "chemistry", "physics", "mathematics"],
+          "description": "Primary STEM discipline."
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Target grade band, e.g., 5-6, 7-8, 7-9."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["Foundation", "Intermediate", "Advanced"],
+          "description": "Conceptual difficulty tier."
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Estimated study time in minutes (1 to 120)."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600,
+          "description": "Concise overview shown on catalog cards."
+        },
+        "contentMarkdown": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 8000,
+          "description": "Structured lesson body prose for the cloud reader."
+        },
+        "objectives": {
+          "type": "array",
+          "description": "Up to 6 concise learning objectives."
+        },
+        "keyPoints": {
+          "type": "array",
+          "description": "Up to 10 key takeaways or equations."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 8 short topic keywords."
+        },
+        "relatedLabId": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Optional matching interactive lab identifier."
+        },
+        "relatedVideoId": {
+          "type": "string",
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Optional matching 3D video identifier."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the creator."
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public display name (no email or PII)."
+        },
+        "isOfficial": {
+          "type": "boolean",
+          "description": "Whether this lesson is part of the official curated VEHA curriculum."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether this lesson is publicly accessible for free reading."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "subject",
+        "grade",
+        "difficulty",
+        "durationMinutes",
+        "summary",
+        "contentMarkdown",
+        "objectives",
+        "keyPoints",
+        "tags",
+        "authorId",
+        "authorName",
+        "isOfficial",
+        "isPublished",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserLessonProgress": {
+      "title": "UserLessonProgress",
+      "description": "Private per-user lesson bookmark and completion tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Owner Firebase Auth UID."
+        },
+        "lessonId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced lesson ID."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "completed"],
+          "description": "Current completion status."
+        },
+        "progressPercentage": {
+          "type": "number",
+          "description": "Completion percentage from 0 to 100."
+        },
+        "bookmarked": {
+          "type": "boolean",
+          "description": "Whether the student bookmarked this lesson."
+        },
+        "personalNote": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional private student study note."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "lessonId",
+        "status",
+        "progressPercentage",
+        "bookmarked",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated private user preferences and PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "preferredGrade": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "CloudLesson" },
+      "description": "Publicly readable free cloud STEM lessons; writes require verified ownership or admin privileges."
+    },
+    "/users/{userId}/progress/{lessonId}": {
+      "schema": { "$ref": "UserLessonProgress" },
+      "description": "Private per-user lesson bookmarks, study notes, and completion state."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "UserPrivateProfile" },
+      "description": "Isolated PII and preferences accessible solely to the account owner."
+    }
+  }
+}
