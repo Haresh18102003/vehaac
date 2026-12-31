@@ -2,29 +2,24 @@ import React, { useState, useEffect, useRef } from 'react';
 import { SUBJECT_3D_VIDEOS } from '../data/video3DData';
 import { Subject3DVideo, Subject, NavTab } from '../types';
 import { ThreeVideoCanvas } from './three/ThreeVideoCanvas';
-import { 
-  Play, 
-  Pause, 
-  RotateCcw, 
-  Volume2, 
-  VolumeX, 
-  Sparkles, 
-  Layers, 
-  Compass, 
-  Camera, 
-  Clock, 
-  Award, 
-  BookOpen, 
-  Heart, 
-  FlaskConical, 
-  Atom, 
-  Calculator, 
-  CheckCircle2, 
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Sparkles,
+  Camera,
+  Clock,
+  BookOpen,
+  Heart,
+  FlaskConical,
+  Atom,
+  Calculator,
+  CheckCircle2,
   ChevronRight,
-  Maximize2,
-  HelpCircle,
-  Eye,
-  FileText
+  FileText,
+  Lightbulb,
 } from 'lucide-react';
 
 interface ThreeVideoStudioProps {
@@ -34,6 +29,41 @@ interface ThreeVideoStudioProps {
   initialVideoId?: string;
 }
 
+const SUBJECT_META: Record<
+  Subject,
+  {
+    label: string;
+    accentText: string;
+    iconBg: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }
+> = {
+  biology: {
+    label: 'Biology',
+    accentText: 'text-emerald-700',
+    iconBg: 'bg-emerald-50 text-emerald-700',
+    icon: Heart,
+  },
+  chemistry: {
+    label: 'Chemistry',
+    accentText: 'text-teal-700',
+    iconBg: 'bg-teal-50 text-teal-700',
+    icon: FlaskConical,
+  },
+  physics: {
+    label: 'Physics',
+    accentText: 'text-blue-700',
+    iconBg: 'bg-blue-50 text-blue-700',
+    icon: Atom,
+  },
+  mathematics: {
+    label: 'Mathematics',
+    accentText: 'text-amber-700',
+    iconBg: 'bg-amber-50 text-amber-700',
+    icon: Calculator,
+  },
+};
+
 export const ThreeVideoStudio: React.FC<ThreeVideoStudioProps> = ({
   onNavigate,
   onAskAIAboutTopic,
@@ -41,28 +71,28 @@ export const ThreeVideoStudio: React.FC<ThreeVideoStudioProps> = ({
   initialVideoId,
 }) => {
   const [selectedSubject, setSelectedSubject] = useState<'all' | Subject>('all');
-  const [activeVideoId, setActiveVideoId] = useState<string>(initialVideoId || SUBJECT_3D_VIDEOS[0].id);
+  const [activeVideoId, setActiveVideoId] = useState<string>(
+    initialVideoId || SUBJECT_3D_VIDEOS[0].id
+  );
+  const [isPlaying, setIsPlaying] = useState<boolean>(true);
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
+  const [isVoiceNarratorEnabled, setIsVoiceNarratorEnabled] = useState<boolean>(false);
+  const [cameraPreset, setCameraPreset] = useState<'cinematic' | 'front' | 'top' | 'closeup'>(
+    'cinematic'
+  );
 
-  // Sync when initialVideoId changes
   useEffect(() => {
     if (initialVideoId) {
       setActiveVideoId(initialVideoId);
       setCurrentTime(0);
       setIsPlaying(true);
-      // Auto-set matching subject tab
       const target = SUBJECT_3D_VIDEOS.find((v) => v.id === initialVideoId);
       if (target) {
         setSelectedSubject(target.subject);
       }
     }
   }, [initialVideoId]);
-
-  // Video Player Controls
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
-  const [currentTime, setCurrentTime] = useState<number>(0);
-  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
-  const [isVoiceNarratorEnabled, setIsVoiceNarratorEnabled] = useState<boolean>(false);
-  const [cameraPreset, setCameraPreset] = useState<'cinematic' | 'front' | 'top' | 'closeup'>('cinematic');
 
   const activeVideo: Subject3DVideo =
     SUBJECT_3D_VIDEOS.find((v) => v.id === activeVideoId) || SUBJECT_3D_VIDEOS[0];
@@ -71,15 +101,12 @@ export const ThreeVideoStudio: React.FC<ThreeVideoStudioProps> = ({
     selectedSubject === 'all' ? true : v.subject === selectedSubject
   );
 
-  // Playback timer ticker
   useEffect(() => {
     let interval: number | null = null;
     if (isPlaying) {
       interval = window.setInterval(() => {
         setCurrentTime((prev) => {
-          if (prev >= activeVideo.durationSeconds) {
-            return 0; // loop
-          }
+          if (prev >= activeVideo.durationSeconds) return 0;
           return prev + 0.25 * playbackSpeed;
         });
       }, 250);
@@ -89,22 +116,25 @@ export const ThreeVideoStudio: React.FC<ThreeVideoStudioProps> = ({
     };
   }, [isPlaying, playbackSpeed, activeVideo.durationSeconds]);
 
-  // Find active subtitle / narration cue
-  const currentCue = [...activeVideo.narrationScript]
-    .reverse()
-    .find((cue) => currentTime >= cue.timeSeconds) || activeVideo.narrationScript[0];
+  const currentCue =
+    [...activeVideo.narrationScript]
+      .reverse()
+      .find((cue) => currentTime >= cue.timeSeconds) || activeVideo.narrationScript[0];
 
   const lastSpokenCueRef = useRef<string>('');
 
-  // Web Speech API Voiceover Narrator
   useEffect(() => {
-    if (!isVoiceNarratorEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (
+      !isVoiceNarratorEnabled ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window)
+    ) {
       return;
     }
 
     if (currentCue && currentCue.text !== lastSpokenCueRef.current) {
       lastSpokenCueRef.current = currentCue.text;
-      window.speechSynthesis.cancel(); // Stop prior sentence
+      window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(currentCue.text);
       utterance.rate = 1.0;
       utterance.pitch = 1.05;
@@ -122,10 +152,12 @@ export const ThreeVideoStudio: React.FC<ThreeVideoStudioProps> = ({
     }
   };
 
-  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = Number(e.target.value);
-    setCurrentTime(val);
-    lastSpokenCueRef.current = '';
+  const handleAskAI = () => {
+    if (onAskAIAboutTopic) {
+      onAskAIAboutTopic(activeVideo.suggestedAIQuestion);
+    } else {
+      onNavigate('ai-mentor');
+    }
   };
 
   const formatTime = (secs: number) => {
@@ -134,374 +166,348 @@ export const ThreeVideoStudio: React.FC<ThreeVideoStudioProps> = ({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const renderSubjectIcon = (subject: Subject) => {
-    switch (subject) {
-      case 'biology':
-        return <Heart className="w-4 h-4 text-emerald-500" />;
-      case 'chemistry':
-        return <FlaskConical className="w-4 h-4 text-purple-500" />;
-      case 'physics':
-        return <Atom className="w-4 h-4 text-amber-500" />;
-      case 'mathematics':
-        return <Calculator className="w-4 h-4 text-sky-500" />;
-    }
-  };
+  const activeMeta = SUBJECT_META[activeVideo.subject];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Studio Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-teal-950 rounded-2xl p-6 sm:p-8 text-white shadow-md border border-teal-500/20 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                Grades 5–9 • 3D Laboratory Theater
-              </span>
-              <span className="text-xs text-slate-300 flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-teal-400" />
-                18 Interactive 3D Simulations
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
-              <Eye className="w-7 h-7 text-teal-400" />
-              Subject 3D Video & Simulation Studio
+    <div className="min-h-screen bg-[#F7F8F7] text-slate-900 py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Clean Editorial Header */}
+        <div className="pb-6 border-b border-slate-200 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium text-teal-800 mb-2 tabular-nums">
+              {SUBJECT_3D_VIDEOS.length} interactive 3D walkthroughs · Grades 5–9
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">
+              3D Video Studio
             </h1>
-            <p className="text-sm text-slate-300 mt-1 max-w-3xl">
-              Watch and interact with real-time 3D scientific phenomena. Rotate, zoom, and inspect anatomical organs, atomic shells, planetary gravitational orbits, and spatial geometry in motion!
+            <p className="text-sm sm:text-base text-slate-600 mt-2 leading-relaxed">
+              Rotate, zoom, and listen to narrated 3D demonstrations covering organs, atoms,
+              orbits, circuits, and geometry.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
-              onClick={() => {
-                if (onAskAIAboutTopic) {
-                  onAskAIAboutTopic(activeVideo.suggestedAIQuestion);
-                }
-                onNavigate('ai-mentor');
-              }}
-              className="px-4 py-2.5 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-extrabold text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
+              type="button"
+              onClick={handleAskAI}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-teal-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4" />
-              Ask AI Mentor About This Model
+              <Sparkles className="w-3.5 h-3.5" />
+              Ask AI mentor
             </button>
-            {activeVideo.id === 'bio-heart-3d' && (
-              <button
-                onClick={() => onNavigate('heart-lab')}
-                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <Heart className="w-4 h-4 fill-white" />
-                Open 2D Cross-Section Lab
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onNavigate('heart-lab')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Open virtual labs
+            </button>
           </div>
         </div>
 
-        {/* Subject Filter Bar */}
-        <div className="mt-6 pt-5 border-t border-slate-700/60 flex items-center gap-2 overflow-x-auto no-scrollbar">
-          {[
-            { id: 'all', label: `All 3D Subjects (${SUBJECT_3D_VIDEOS.length})`, icon: Layers },
-            { id: 'biology', label: `Biology (${SUBJECT_3D_VIDEOS.filter(v => v.subject === 'biology').length})`, icon: Heart },
-            { id: 'chemistry', label: `Chemistry (${SUBJECT_3D_VIDEOS.filter(v => v.subject === 'chemistry').length})`, icon: FlaskConical },
-            { id: 'physics', label: `Physics (${SUBJECT_3D_VIDEOS.filter(v => v.subject === 'physics').length})`, icon: Atom },
-            { id: 'mathematics', label: `Mathematics (${SUBJECT_3D_VIDEOS.filter(v => v.subject === 'mathematics').length})`, icon: Calculator },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isSelected = selectedSubject === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setSelectedSubject(tab.id as 'all' | Subject)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                  isSelected
-                    ? 'bg-teal-500 text-slate-950 font-extrabold shadow-sm'
-                    : 'bg-slate-800/80 text-slate-300 hover:text-white border border-slate-700'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* Subject Segmented Filter Tabs */}
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto max-w-full w-fit">
+          <button
+            type="button"
+            onClick={() => setSelectedSubject('all')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+              selectedSubject === 'all'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All ({SUBJECT_3D_VIDEOS.length})
+          </button>
+          {(['biology', 'chemistry', 'physics', 'mathematics'] as Subject[]).map((subj) => (
+            <button
+              key={subj}
+              type="button"
+              onClick={() => setSelectedSubject(subj)}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                selectedSubject === subj
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {SUBJECT_META[subj].label} (
+              {SUBJECT_3D_VIDEOS.filter((v) => v.subject === subj).length})
+            </button>
+          ))}
         </div>
-      </div>
 
-      {/* Main Studio Layout Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: 3D Video Theater & Controls (8 Cols) */}
-        <div className="lg:col-span-8 flex flex-col gap-4">
-          <div className="bg-slate-950 rounded-3xl p-3 sm:p-4 shadow-xl border border-slate-800 flex flex-col relative overflow-hidden">
-            {/* Top Video Info Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 px-2 py-1 mb-2">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-xs font-bold text-white uppercase tracking-wider">
-                  {activeVideo.subject.toUpperCase()} 3D SIMULATION
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
-                  {activeVideo.grade}
-                </span>
-              </div>
-
-              {/* Camera Angle Selector */}
-              <div className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded-xl border border-slate-800 text-xs">
-                <Camera className="w-3.5 h-3.5 text-teal-400 mr-1" />
-                <span className="text-slate-400 hidden sm:inline mr-1">Angle:</span>
-                {(['cinematic', 'front', 'top', 'closeup'] as const).map((preset) => (
-                  <button
-                    key={preset}
-                    onClick={() => setCameraPreset(preset)}
-                    className={`px-2 py-0.5 rounded capitalize font-medium transition-all ${
-                      cameraPreset === preset
-                        ? 'bg-teal-500 text-slate-950 font-bold'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Three.js 3D WebGL Canvas */}
-            <div className="w-full h-[460px] sm:h-[520px] rounded-2xl overflow-hidden relative border border-slate-800/80 bg-slate-900 shadow-inner">
-              <ThreeVideoCanvas
-                modelType={activeVideo.modelType}
-                currentTime={currentTime}
-                isPlaying={isPlaying}
-                cameraPreset={cameraPreset}
-                playbackSpeed={playbackSpeed}
-              />
-
-              {/* Subtitle / Closed-Caption Narration Overlay */}
-              <div className="absolute bottom-4 left-4 right-4 bg-slate-950/85 backdrop-blur-md rounded-xl p-3 border border-slate-800 shadow-lg text-center pointer-events-none">
-                <p className="text-xs sm:text-sm font-semibold text-teal-200 leading-snug">
-                  "{currentCue?.text || activeVideo.description}"
-                </p>
-              </div>
-            </div>
-
-            {/* Player Video Control Bar */}
-            <div className="mt-3 px-2 py-2 flex flex-col gap-2">
-              {/* Timeline Scrubber */}
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-mono font-bold text-slate-400 w-10 text-right">
-                  {formatTime(currentTime)}
-                </span>
-                <input
-                  type="range"
-                  min="0"
-                  max={activeVideo.durationSeconds}
-                  step="0.5"
-                  value={currentTime}
-                  onChange={handleSeek}
-                  className="flex-1 accent-teal-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
-                />
-                <span className="text-xs font-mono font-bold text-slate-500 w-10">
-                  {activeVideo.duration}
-                </span>
-              </div>
-
-              {/* Playback Buttons & Toggles */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setIsPlaying(!isPlaying)}
-                    className="p-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold transition-all shadow-md cursor-pointer"
-                    title={isPlaying ? 'Pause Simulation' : 'Play Simulation'}
-                  >
-                    {isPlaying ? <Pause className="w-4 h-4 fill-slate-950" /> : <Play className="w-4 h-4 fill-slate-950" />}
-                  </button>
-
-                  <button
-                    onClick={() => setCurrentTime(0)}
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all border border-slate-700 cursor-pointer"
-                    title="Restart Simulation"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-
-                  {/* Narration Audio Toggle */}
-                  <button
-                    onClick={() => setIsVoiceNarratorEnabled(!isVoiceNarratorEnabled)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all cursor-pointer ${
-                      isVoiceNarratorEnabled
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                        : 'bg-slate-800/80 text-slate-400 border-slate-700'
-                    }`}
-                    title="Toggle Text-to-Speech Voice Narration"
-                  >
-                    {isVoiceNarratorEnabled ? (
-                      <Volume2 className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <VolumeX className="w-4 h-4" />
-                    )}
-                    <span>{isVoiceNarratorEnabled ? 'Voice On' : 'Voice Off'}</span>
-                  </button>
+        {/* Main Studio Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: 3D Player & Controls (8 Cols) */}
+          <div className="lg:col-span-8 flex flex-col gap-5">
+            <div className="bg-slate-950 rounded-xl p-3 sm:p-4 border border-slate-800 space-y-3">
+              {/* Top Info & Camera Selector */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-2 text-xs text-slate-300 tabular-nums">
+                  <span className="font-semibold text-white">
+                    {activeMeta.label} 3D Model
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{activeVideo.grade}</span>
                 </div>
 
-                {/* Speed Controls */}
-                <div className="flex items-center gap-1 text-xs">
-                  <span className="text-slate-500 font-medium mr-1">Speed:</span>
-                  {[0.5, 1, 1.5, 2].map((spd) => (
+                <div className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800 text-xs">
+                  <Camera className="w-3.5 h-3.5 text-teal-400 mr-1" />
+                  {(['cinematic', 'front', 'top', 'closeup'] as const).map((preset) => (
                     <button
-                      key={spd}
-                      onClick={() => setPlaybackSpeed(spd)}
-                      className={`px-2 py-1 rounded-lg font-mono font-bold transition-all ${
-                        playbackSpeed === spd
-                          ? 'bg-teal-500 text-slate-950'
-                          : 'bg-slate-800 text-slate-400 hover:text-white'
+                      key={preset}
+                      type="button"
+                      onClick={() => setCameraPreset(preset)}
+                      className={`px-2 py-0.5 rounded capitalize font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        cameraPreset === preset
+                          ? 'bg-teal-500 text-slate-950 font-semibold'
+                          : 'text-slate-400 hover:text-white'
                       }`}
                     >
-                      {spd}x
+                      {preset}
                     </button>
                   ))}
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Educational Concept Breakdown Card */}
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
-            <div className="flex items-start justify-between">
+              {/* WebGL Canvas */}
+              <div className="w-full h-[420px] sm:h-[500px] rounded-lg overflow-hidden relative bg-slate-900">
+                <ThreeVideoCanvas
+                  modelType={activeVideo.modelType}
+                  currentTime={currentTime}
+                  isPlaying={isPlaying}
+                  cameraPreset={cameraPreset}
+                  playbackSpeed={playbackSpeed}
+                />
+
+                {/* Caption Overlay */}
+                <div className="absolute bottom-3 left-3 right-3 bg-slate-950/85 backdrop-blur-md rounded-lg px-4 py-2.5 text-center pointer-events-none">
+                  <p className="text-xs sm:text-sm font-medium text-teal-100 leading-snug">
+                    {currentCue?.text || activeVideo.description}
+                  </p>
+                </div>
+              </div>
+
+              {/* Scrubber & Playback Controls */}
+              <div className="px-1 space-y-2.5">
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-mono text-slate-400 w-10 text-right tabular-nums">
+                    {formatTime(currentTime)}
+                  </span>
+                  <input
+                    type="range"
+                    min="0"
+                    max={activeVideo.durationSeconds}
+                    step="0.5"
+                    value={currentTime}
+                    onChange={(e) => {
+                      setCurrentTime(Number(e.target.value));
+                      lastSpokenCueRef.current = '';
+                    }}
+                    aria-label="Simulation timeline"
+                    className="flex-1 accent-teal-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                  />
+                  <span className="text-xs font-mono text-slate-400 w-10 tabular-nums">
+                    {activeVideo.duration}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsPlaying(!isPlaying)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      {isPlaying ? 'Pause' : 'Play'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCurrentTime(0)}
+                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer"
+                      aria-label="Restart simulation"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !isVoiceNarratorEnabled;
+                        setIsVoiceNarratorEnabled(next);
+                        if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                          window.speechSynthesis.cancel();
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                        isVoiceNarratorEnabled
+                          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40'
+                          : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
+                      }`}
+                    >
+                      {isVoiceNarratorEnabled ? (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <VolumeX className="w-3.5 h-3.5" />
+                      )}
+                      {isVoiceNarratorEnabled ? 'Voice on' : 'Voice off'}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1 text-xs">
+                    <span className="text-slate-400 mr-1">Speed</span>
+                    {[0.5, 1, 1.5, 2].map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => setPlaybackSpeed(spd)}
+                        className={`px-2 py-1 rounded-md font-mono font-medium transition-colors cursor-pointer tabular-nums ${
+                          playbackSpeed === spd
+                            ? 'bg-teal-500 text-slate-950 font-semibold'
+                            : 'bg-slate-800 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {spd}x
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Concept Summary Card */}
+            <div className="bg-white rounded-xl p-6 border border-slate-200 space-y-5">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-teal-600">
-                  Concept In-Depth Exploration
-                </span>
-                <h2 className="text-2xl font-extrabold text-slate-900 mt-1">
+                <p className={`text-xs font-semibold ${activeMeta.accentText} mb-1`}>
+                  {activeMeta.label} · {activeVideo.grade}
+                </p>
+                <h2 className="font-display text-2xl font-bold text-slate-900">
                   {activeVideo.title}
                 </h2>
-                <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                   {activeVideo.description}
                 </p>
               </div>
-            </div>
 
-            {/* Key Takeaway & Real-world Analogy */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
-              <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-950 flex flex-col justify-between">
-                <div>
-                  <span className="font-bold flex items-center gap-1.5 text-teal-900 mb-1">
-                    <CheckCircle2 className="w-4 h-4 text-teal-600" />
-                    Key Scientific Principle:
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 rounded-lg bg-[#F7F8F7] space-y-1">
+                  <span className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-teal-700" />
+                    Key scientific principle
                   </span>
-                  <p className="leading-relaxed">{activeVideo.keyTakeaway}</p>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                    {activeVideo.keyTakeaway}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-lg bg-[#F7F8F7] space-y-1">
+                  <span className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                    <Lightbulb className="w-4 h-4 text-amber-700" />
+                    Everyday analogy
+                  </span>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                    “{activeVideo.realWorldAnalogy}”
+                  </p>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex flex-col justify-between">
-                <div>
-                  <span className="font-bold flex items-center gap-1.5 text-amber-900 mb-1">
-                    💡 Everyday Analogy:
-                  </span>
-                  <p className="leading-relaxed">"{activeVideo.realWorldAnalogy}"</p>
-                </div>
-              </div>
-            </div>
+              <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">
+                  Topics: {activeVideo.topics.join(' · ')}
+                </p>
 
-            {/* Topics Covered & Study Notes Link */}
-            <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-500 mr-1">Curriculum Topics:</span>
-                {activeVideo.topics.map((topic, tIdx) => (
-                  <span
-                    key={tIdx}
-                    className="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700"
-                  >
-                    #{topic}
-                  </span>
-                ))}
-              </div>
-
-              <button
-                onClick={() => {
-                  if (onOpenTopicNotes) {
-                    onOpenTopicNotes(activeVideo.id);
-                  } else {
-                    onNavigate('notes');
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenTopicNotes
+                      ? onOpenTopicNotes(activeVideo.id)
+                      : onNavigate('notes')
                   }
-                }}
-                className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-xl border border-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <FileText className="w-4 h-4 text-emerald-600" />
-                Read Full Study Notes →
-              </button>
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Read study notes
+                </button>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Right Column: 3D Video Subject Playlist (4 Cols) */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-teal-600" />
-                Subject 3D Library ({filteredVideos.length})
+          {/* Right: 3D Playlist (4 Cols) */}
+          <aside className="lg:col-span-4 bg-white rounded-xl border border-slate-200 overflow-hidden lg:sticky lg:top-20">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="font-display text-base font-semibold text-slate-900 flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-teal-700" />
+                3D Library
               </h3>
-              <span className="text-xs font-semibold text-slate-400">
-                Click to Load
+              <span className="text-xs text-slate-500 tabular-nums">
+                {filteredVideos.length} models
               </span>
             </div>
 
-            {/* Video List */}
-            <div className="mt-3 space-y-3 max-h-[640px] overflow-y-auto pr-1">
+            <div className="p-3 space-y-2 max-h-[680px] overflow-y-auto">
               {filteredVideos.map((video) => {
                 const isSelected = video.id === activeVideo.id;
+                const meta = SUBJECT_META[video.subject];
+                const Icon = meta.icon;
                 return (
-                  <div
+                  <button
                     key={video.id}
+                    type="button"
                     onClick={() => handleSelectVideo(video)}
-                    className={`p-3.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`w-full text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-teal-50 border-teal-500 ring-2 ring-teal-200 shadow-xs'
-                        : 'bg-white hover:bg-slate-50 border-slate-200'
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-[#F7F8F7] border-slate-200 text-slate-900 hover:bg-slate-100'
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold ${
-                          isSelected ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-600'
+                      <span
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                          isSelected ? 'bg-teal-500/20 text-teal-300' : meta.iconBg
                         }`}
                       >
-                        {renderSubjectIcon(video.subject)}
-                      </div>
-
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
-                            {video.subject}
+                        <Icon className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span
+                            className={`font-medium ${
+                              isSelected ? 'text-teal-300' : meta.accentText
+                            }`}
+                          >
+                            {meta.label}
                           </span>
-                          <span className="text-xs text-slate-400 font-mono font-medium flex items-center gap-1">
+                          <span
+                            className={`font-mono tabular-nums inline-flex items-center gap-1 ${
+                              isSelected ? 'text-slate-300' : 'text-slate-500'
+                            }`}
+                          >
                             <Clock className="w-3 h-3" />
                             {video.duration}
                           </span>
                         </div>
-                        <h4 className="text-sm font-bold text-slate-900 mt-0.5 leading-snug">
+                        <h4 className="text-sm font-semibold mt-0.5 leading-snug line-clamp-2">
                           {video.title}
                         </h4>
-                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                          {video.description}
-                        </p>
+                        <div
+                          className={`mt-1.5 flex items-center justify-between text-xs ${
+                            isSelected ? 'text-slate-300' : 'text-slate-500'
+                          }`}
+                        >
+                          <span>{video.grade}</span>
+                          <span className="inline-flex items-center gap-0.5 font-medium">
+                            {isSelected ? 'Playing' : 'Watch'}
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
                       </div>
                     </div>
-
-                    <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                      <span className="text-[11px] text-slate-500 font-medium">
-                        {video.grade}
-                      </span>
-                      <span
-                        className={`font-bold flex items-center gap-1 ${
-                          isSelected ? 'text-teal-700' : 'text-slate-400'
-                        }`}
-                      >
-                        {isSelected ? 'Currently Playing' : 'Watch in 3D'}
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
-          </div>
+          </aside>
         </div>
       </div>
     </div>

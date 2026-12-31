@@ -373,14 +373,9 @@ export const ThreeVideoCanvas: React.FC<ThreeVideoCanvasProps> = ({
       }`}
     >
       {/* Top Status & Mode Indicator */}
-      <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-slate-900/85 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-slate-700/70 text-[10px] sm:text-[11px] font-semibold text-slate-300 flex items-center gap-1.5 sm:gap-2 pointer-events-none shadow-md z-10">
-        <span
-          className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full ${
-            renderMode === 'sketch' ? 'bg-cyan-400 animate-ping' : 'bg-teal-400 animate-pulse'
-          }`}
-        />
-        <span className="font-bold text-white">
-          {renderMode === 'sketch' ? '📐 3D Technical Sketch' : '🎨 3D Realistic Render'}
+      <div className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 bg-slate-900/85 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg border border-slate-700/70 text-[10px] sm:text-[11px] font-medium text-slate-300 flex items-center gap-2 pointer-events-none shadow-md z-10">
+        <span className="font-semibold text-white">
+          {renderMode === 'sketch' ? '3D Technical Sketch' : '3D Realistic Model'}
         </span>
         <span className="text-slate-400 hidden md:inline">• Drag to Orbit • Pinch/Wheel to Zoom</span>
       </div>
@@ -562,67 +557,633 @@ function createSubjectModel(modelType: Model3DType, renderMode: 'shaded' | 'sket
     }
 
     case 'respiratory-lungs-3d': {
-      // 3. BIOLOGY: 3D RESPIRATORY LUNGS, BRONCHI & ALVEOLI
-      // Trachea with cartilage rings
-      const tracheaGeo = new THREE.CylinderGeometry(0.35, 0.35, 3.2, 20);
-      const tracheaMat = new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.3 });
-      const trachea = new THREE.Mesh(tracheaGeo, tracheaMat);
-      trachea.position.set(0, 2.2, 0);
-      group.add(trachea);
+      // 3. BIOLOGY: REALISTIC ANATOMICAL HUMAN LUNGS, BRONCHIAL TREE, DIAPHRAGM & ALVEOLI
+      const { colorMap, bumpMap, roughnessMap } = createLungPleuralTextures();
+      const diaphragmMap = createMuscleFiberTexture();
 
-      // Left & Right Bronchi
-      const leftBronchus = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 1.8, 16), tracheaMat);
-      leftBronchus.position.set(-0.8, 1.0, 0);
-      leftBronchus.rotation.z = 0.55;
-      group.add(leftBronchus);
-
-      const rightBronchus = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.2, 1.8, 16), tracheaMat);
-      rightBronchus.position.set(0.8, 1.0, 0);
-      rightBronchus.rotation.z = -0.55;
-      group.add(rightBronchus);
-
-      // Expanding/contracting Lung Lobes Group
-      const lungsGroup = new THREE.Group();
-      lungsGroup.name = 'lung-lobes';
-      const lungMat = new THREE.MeshStandardMaterial({
-        color: 0xf43f5e,
-        roughness: 0.4,
-        transparent: true,
-        opacity: 0.75,
+      const lungMat = new THREE.MeshPhysicalMaterial({
+        map: colorMap,
+        bumpMap,
+        bumpScale: 0.045,
+        roughnessMap,
+        roughness: 0.52,
+        metalness: 0.0,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.42,
+        color: 0xffffff,
       });
 
-      const leftLungGeo = new THREE.ConeGeometry(1.8, 4.2, 24);
-      leftLungGeo.scale(1.1, 1, 0.8);
-      const leftLung = new THREE.Mesh(leftLungGeo, lungMat);
-      leftLung.position.set(-1.8, -0.6, 0);
-      leftLung.rotation.z = -0.15;
-      lungsGroup.add(leftLung);
+      const innerLobeMat = new THREE.MeshPhysicalMaterial({
+        map: colorMap,
+        bumpMap,
+        bumpScale: 0.035,
+        roughness: 0.56,
+        metalness: 0.0,
+        clearcoat: 0.2,
+        clearcoatRoughness: 0.48,
+        color: 0xf4c7c4,
+      });
 
-      const rightLungGeo = new THREE.ConeGeometry(2.0, 4.4, 24);
-      rightLungGeo.scale(1.1, 1, 0.8);
-      const rightLung = new THREE.Mesh(rightLungGeo, lungMat);
-      rightLung.position.set(1.8, -0.6, 0);
-      rightLung.rotation.z = 0.15;
-      lungsGroup.add(rightLung);
+      const fissureLineMat = new THREE.LineBasicMaterial({
+        color: 0x6b262d,
+        transparent: true,
+        opacity: 0.85,
+      });
 
+      const cartilageMat = new THREE.MeshStandardMaterial({
+        color: 0xd9e1ea,
+        roughness: 0.46,
+        metalness: 0.04,
+      });
+
+      const tracheaWallMat = new THREE.MeshStandardMaterial({
+        color: 0xc99ca0,
+        roughness: 0.62,
+        metalness: 0.0,
+      });
+
+      const airwayMat = new THREE.MeshStandardMaterial({
+        color: 0xd6d3cb,
+        roughness: 0.5,
+        metalness: 0.02,
+      });
+
+      const pulmonaryArteryMat = new THREE.MeshStandardMaterial({
+        color: 0x3b6fa8,
+        roughness: 0.42,
+        metalness: 0.05,
+      });
+
+      const pulmonaryVeinMat = new THREE.MeshStandardMaterial({
+        color: 0xb93845,
+        roughness: 0.42,
+        metalness: 0.05,
+      });
+
+      // Helper to sculpt realistic anatomical lung contours (rounded apex, wide concave base,
+      // flattened medial face, optional cardiac notch on anatomical left [+x viewer's right])
+      const buildLungShell = (
+        isLeftLung: boolean,
+        yMin: number,
+        yMax: number,
+        xScale: number,
+        zScale: number,
+        colorTint = 0xffffff
+      ): THREE.Mesh => {
+        const geo = new THREE.SphereGeometry(1, 38, 30);
+        const pos = geo.attributes.position;
+        const sideSign = isLeftLung ? 1 : -1; // Viewer front: right lung at -x, left lung at +x
+
+        for (let i = 0; i < pos.count; i++) {
+          let nx = pos.getX(i);
+          let ny = pos.getY(i);
+          let nz = pos.getZ(i);
+
+          // Normalized height t in [0 (base), 1 (apex)]
+          const hNorm = (ny + 1) * 0.5;
+
+          // Taper smoothly toward a blunt rounded apex, broader across lower thoracic cage
+          const widthProfile =
+            0.34 + 0.86 * Math.sin(Math.pow(1 - hNorm, 0.72) * Math.PI * 0.76);
+          const depthProfile =
+            0.46 + 0.66 * Math.sin(Math.pow(1 - hNorm, 0.75) * Math.PI * 0.74);
+
+          let x = nx * xScale * widthProfile;
+          let z = nz * zScale * depthProfile;
+
+          // Gently flatten the medial (inner) wall facing the mediastinum
+          const isMedial = nx * sideSign < 0;
+          if (isMedial) {
+            x *= 0.52;
+            // Subtle hilum indentation on medial middle
+            const hilumBell = Math.exp(-Math.pow((hNorm - 0.52) / 0.22, 2));
+            x += sideSign * hilumBell * 0.14;
+          }
+
+          // Carve authentic cardiac notch on the anatomical LEFT lung (+x, medial lower-front)
+          if (isLeftLung && nx < 0.05 && hNorm < 0.56) {
+            const notchH = Math.sin(Math.min(1, (0.56 - hNorm) / 0.42) * Math.PI);
+            const notchFront = Math.max(0, (nz + 0.5) / 1.5);
+            const notchAmount = notchH * notchFront * 0.62 * Math.max(0, 1 - Math.abs(nx + 0.5));
+            x += notchAmount;
+            z -= notchAmount * 0.18;
+          }
+
+          // Subtle convex costal rib slope outward on lower-lateral edge
+          if (!isMedial) {
+            x += sideSign * 0.08 * Math.sin((1 - hNorm) * Math.PI * 0.8);
+          }
+
+          // Concave diaphragmatic base (cups cleanly over diaphragm dome)
+          let y = THREE.MathUtils.lerp(yMin, yMax, hNorm);
+          if (ny < -0.58) {
+            const baseBlend = Math.min(1, (-0.58 - ny) / 0.42);
+            const radial = Math.min(1, Math.hypot(nx, nz));
+            // Arch center upward slightly so edges form sharp costophrenic border
+            y += baseBlend * (0.52 * (1 - radial * radial * 0.78));
+          }
+
+          // Natural slight backward drape of posterior lung border
+          z -= (1 - hNorm) * 0.14 * (nz < 0 ? 1.25 : 0.4);
+
+          // Tiny organic surface undulation for realistic soft tissue
+          const ripple =
+            Math.sin(nx * 5.2 + ny * 3.8) * 0.022 +
+            Math.cos(nz * 6.0 - ny * 4.2) * 0.018;
+          x += nx * ripple;
+          z += nz * ripple;
+
+          pos.setXYZ(i, x, y, z);
+        }
+
+        geo.computeVertexNormals();
+        const mat = colorTint === 0xffffff ? lungMat : innerLobeMat;
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.userData.isLungShell = true;
+        return mesh;
+      };
+
+      // Helper to build recessed anatomical interlobar fissure contour curves on the outer lung surface
+      const buildFissureCurve = (points: THREE.Vector3[], name: string): THREE.Line => {
+        const curve = new THREE.CatmullRomCurve3(points);
+        const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(32));
+        const line = new THREE.Line(lineGeo, fissureLineMat);
+        line.name = name;
+        line.userData.isFissure = true;
+        return line;
+      };
+
+      // --- LARYNX & TRACHEA WITH C-SHAPED CARTILAGE RINGS ---
+      const airwayGroup = new THREE.Group();
+      airwayGroup.name = 'airway-tree';
+
+      // Thyroid cartilage (larynx shield)
+      const larynxGeo = new THREE.CylinderGeometry(0.46, 0.36, 0.62, 22);
+      larynxGeo.scale(1.06, 1.0, 0.92);
+      const larynx = new THREE.Mesh(larynxGeo, cartilageMat);
+      larynx.position.set(0, 3.65, 0.08);
+      larynx.userData.sketchColor = 0x7dd3fc;
+      airwayGroup.add(larynx);
+
+      // Cricoid cartilage ring
+      const cricoid = new THREE.Mesh(
+        new THREE.TorusGeometry(0.37, 0.08, 10, 24),
+        cartilageMat
+      );
+      cricoid.position.set(0, 3.24, 0.04);
+      cricoid.rotation.x = Math.PI / 2;
+      cricoid.userData.sketchColor = 0xbae6fd;
+      airwayGroup.add(cricoid);
+
+      // Main tracheal tube (muscular/fibrous wall behind cartilage rings)
+      const tracheaCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 3.22, 0.02),
+        new THREE.Vector3(0, 2.35, -0.02),
+        new THREE.Vector3(0, 1.38, -0.06),
+      ]);
+      const tracheaMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(tracheaCurve, 18, 0.31, 18, false),
+        tracheaWallMat
+      );
+      tracheaMesh.userData.sketchColor = 0x93c5fd;
+      airwayGroup.add(tracheaMesh);
+
+      // 13 distinct C-shaped hyaline cartilage rings wrapping front & sides
+      for (let r = 0; r < 13; r++) {
+        const frac = r / 12;
+        const pt = tracheaCurve.getPoint(frac);
+        const ringGeo = new THREE.TorusGeometry(0.325, 0.044, 8, 22, Math.PI * 1.48);
+        const ring = new THREE.Mesh(ringGeo, cartilageMat);
+        ring.position.copy(pt);
+        ring.rotation.x = Math.PI / 2;
+        // Center open posterior trachealis gap toward -z
+        ring.rotation.z = -Math.PI * 0.24;
+        ring.userData.sketchColor = 0xe0f2fe;
+        airwayGroup.add(ring);
+      }
+
+      // Carina bifurcation saddle
+      const carina = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 16, 14),
+        cartilageMat
+      );
+      carina.scale.set(1.18, 0.85, 0.92);
+      carina.position.set(0, 1.32, -0.06);
+      airwayGroup.add(carina);
+
+      // Helper for smooth branching bronchi tubes with optional rings
+      const addBronchus = (
+        pts: THREE.Vector3[],
+        radiusStart: number,
+        radiusEnd: number,
+        ringCount: number
+      ) => {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const segs = 14;
+        const tubeGeo = new THREE.TubeGeometry(curve, segs, radiusStart, 12, false);
+        // Taper tube radius smoothly along its length
+        const tPos = tubeGeo.attributes.position;
+        const radial = 12;
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const center = curve.getPointAt(u);
+          const scale = THREE.MathUtils.lerp(1, radiusEnd / radiusStart, u);
+          for (let j = 0; j <= radial; j++) {
+            const idx = i * (radial + 1) + j;
+            tPos.setXYZ(
+              idx,
+              center.x + (tPos.getX(idx) - center.x) * scale,
+              center.y + (tPos.getY(idx) - center.y) * scale,
+              center.z + (tPos.getZ(idx) - center.z) * scale
+            );
+          }
+        }
+        tubeGeo.computeVertexNormals();
+        const mesh = new THREE.Mesh(tubeGeo, airwayMat);
+        mesh.userData.sketchColor = 0x7dd3fc;
+        airwayGroup.add(mesh);
+
+        // Cartilage rings along primary bronchi
+        for (let r = 1; r <= ringCount; r++) {
+          const u = r / (ringCount + 1);
+          const center = curve.getPointAt(u);
+          const tangent = curve.getTangentAt(u).normalize();
+          const rad = THREE.MathUtils.lerp(radiusStart, radiusEnd, u) + 0.015;
+          const rMesh = new THREE.Mesh(
+            new THREE.TorusGeometry(rad, 0.032, 7, 16),
+            cartilageMat
+          );
+          rMesh.position.copy(center);
+          rMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+          rMesh.userData.sketchColor = 0xe0f2fe;
+          airwayGroup.add(rMesh);
+        }
+      };
+
+      // Right primary bronchus (anatomically wider, shorter, steeper -> viewer left -x)
+      addBronchus(
+        [
+          new THREE.Vector3(-0.08, 1.32, -0.05),
+          new THREE.Vector3(-0.72, 0.94, -0.08),
+          new THREE.Vector3(-1.32, 0.56, -0.02),
+        ],
+        0.24,
+        0.16,
+        4
+      );
+      // Right lobar (secondary) bronchi (3 branches for Superior, Middle, Inferior lobes)
+      addBronchus(
+        [
+          new THREE.Vector3(-1.12, 0.7, -0.04),
+          new THREE.Vector3(-1.62, 1.15, 0.1),
+          new THREE.Vector3(-1.95, 1.55, 0.16),
+        ],
+        0.13,
+        0.07,
+        0
+      );
+      addBronchus(
+        [
+          new THREE.Vector3(-1.26, 0.58, 0.0),
+          new THREE.Vector3(-1.82, 0.25, 0.36),
+          new THREE.Vector3(-2.15, -0.1, 0.52),
+        ],
+        0.12,
+        0.06,
+        0
+      );
+      addBronchus(
+        [
+          new THREE.Vector3(-1.28, 0.55, -0.04),
+          new THREE.Vector3(-1.72, -0.32, -0.16),
+          new THREE.Vector3(-1.96, -1.08, -0.22),
+        ],
+        0.14,
+        0.07,
+        0
+      );
+
+      // Left primary bronchus (slightly narrower, longer, gentler angle -> viewer right +x)
+      addBronchus(
+        [
+          new THREE.Vector3(0.08, 1.32, -0.05),
+          new THREE.Vector3(0.84, 0.98, -0.08),
+          new THREE.Vector3(1.48, 0.52, -0.04),
+        ],
+        0.21,
+        0.15,
+        5
+      );
+      // Left lobar (secondary) bronchi (2 branches for Superior & Inferior lobes)
+      addBronchus(
+        [
+          new THREE.Vector3(1.32, 0.62, -0.02),
+          new THREE.Vector3(1.88, 1.1, 0.12),
+          new THREE.Vector3(2.14, 1.58, 0.16),
+        ],
+        0.13,
+        0.065,
+        0
+      );
+      addBronchus(
+        [
+          new THREE.Vector3(1.42, 0.54, -0.05),
+          new THREE.Vector3(1.94, -0.22, -0.14),
+          new THREE.Vector3(2.12, -1.02, -0.2),
+        ],
+        0.13,
+        0.065,
+        0
+      );
+
+      // Pulmonary vessels (artery & vein trunks entering medial hilum)
+      const leftPulmArt = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-0.22, 0.62, 0.25),
+            new THREE.Vector3(-0.92, 0.56, 0.18),
+            new THREE.Vector3(-1.42, 0.42, 0.08),
+          ]),
+          10,
+          0.11,
+          10,
+          false
+        ),
+        pulmonaryArteryMat
+      );
+      leftPulmArt.userData.sketchColor = 0x3b82f6;
+      airwayGroup.add(leftPulmArt);
+
+      const rightPulmArt = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0.22, 0.68, 0.22),
+            new THREE.Vector3(0.95, 0.6, 0.16),
+            new THREE.Vector3(1.52, 0.44, 0.06),
+          ]),
+          10,
+          0.105,
+          10,
+          false
+        ),
+        pulmonaryArteryMat
+      );
+      rightPulmArt.userData.sketchColor = 0x3b82f6;
+      airwayGroup.add(rightPulmArt);
+
+      const leftPulmVein = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-0.22, 0.22, 0.3),
+            new THREE.Vector3(-0.88, 0.12, 0.2),
+            new THREE.Vector3(-1.38, -0.04, 0.06),
+          ]),
+          10,
+          0.095,
+          10,
+          false
+        ),
+        pulmonaryVeinMat
+      );
+      leftPulmVein.userData.sketchColor = 0xf43f5e;
+      airwayGroup.add(leftPulmVein);
+
+      const rightPulmVein = new THREE.Mesh(
+        new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3([
+            new THREE.Vector3(0.22, 0.26, 0.28),
+            new THREE.Vector3(0.92, 0.18, 0.18),
+            new THREE.Vector3(1.48, 0.02, 0.05),
+          ]),
+          10,
+          0.095,
+          10,
+          false
+        ),
+        pulmonaryVeinMat
+      );
+      rightPulmVein.userData.sketchColor = 0xf43f5e;
+      airwayGroup.add(rightPulmVein);
+
+      group.add(airwayGroup);
+
+      // --- EXPANDING / CONTRACTING REALISTIC LUNG LOBES ---
+      const lungsGroup = new THREE.Group();
+      lungsGroup.name = 'lung-lobes';
+
+      // Right Lung (anatomical right = viewer left, -x): broader, slightly shorter, 3 lobes
+      const rightLungGroup = new THREE.Group();
+      rightLungGroup.name = 'lung-right';
+      rightLungGroup.position.set(-1.92, 0.08, 0);
+
+      const rMain = buildLungShell(false, -2.02, 2.52, 1.56, 1.24);
+      rightLungGroup.add(rMain);
+
+      // Subtle distinct sculpted lobe cushions along anterior surface to give palpable anatomical depth
+      const rHorizontalFissure = buildFissureCurve(
+        [
+          new THREE.Vector3(-0.56, 0.34, 0.72),
+          new THREE.Vector3(-1.12, 0.32, 0.92),
+          new THREE.Vector3(-1.46, 0.36, 0.36),
+          new THREE.Vector3(-1.32, 0.42, -0.25),
+        ],
+        'right-horizontal-fissure'
+      );
+      // Offset fissure gently outward to hug shell cleanly
+      rHorizontalFissure.position.set(0.14, 0, 0.06);
+      rightLungGroup.add(rHorizontalFissure);
+
+      const rObliqueFissure = buildFissureCurve(
+        [
+          new THREE.Vector3(-0.42, -1.62, 0.82),
+          new THREE.Vector3(-0.98, -0.96, 0.98),
+          new THREE.Vector3(-1.44, -0.1, 0.62),
+          new THREE.Vector3(-1.32, 0.88, -0.35),
+          new THREE.Vector3(-0.62, 1.62, -0.78),
+        ],
+        'right-oblique-fissure'
+      );
+      rObliqueFissure.position.set(0.08, 0.02, 0.04);
+      rightLungGroup.add(rObliqueFissure);
+
+      // Subtle indented shadow bands so the 3 right lobes read unmistakably in shaded mode too
+      const addFissureGroove = (
+        parent: THREE.Group,
+        points: THREE.Vector3[],
+        radius: number,
+        offset: THREE.Vector3
+      ) => {
+        const grooveMat = new THREE.MeshStandardMaterial({
+          color: 0x7f3038,
+          roughness: 0.78,
+          metalness: 0.0,
+          transparent: true,
+          opacity: 0.65,
+        });
+        const gMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 28, radius, 8, false),
+          grooveMat
+        );
+        gMesh.position.copy(offset);
+        gMesh.userData.isFissureGroove = true;
+        parent.add(gMesh);
+      };
+
+      addFissureGroove(
+        rightLungGroup,
+        [
+          new THREE.Vector3(-0.56, 0.34, 0.72),
+          new THREE.Vector3(-1.12, 0.32, 0.92),
+          new THREE.Vector3(-1.42, 0.36, 0.34),
+          new THREE.Vector3(-1.26, 0.42, -0.25),
+        ],
+        0.026,
+        new THREE.Vector3(0.14, 0, 0.04)
+      );
+      addFissureGroove(
+        rightLungGroup,
+        [
+          new THREE.Vector3(-0.42, -1.62, 0.8),
+          new THREE.Vector3(-0.98, -0.96, 0.96),
+          new THREE.Vector3(-1.41, -0.1, 0.6),
+          new THREE.Vector3(-1.29, 0.88, -0.34),
+          new THREE.Vector3(-0.62, 1.6, -0.76),
+        ],
+        0.028,
+        new THREE.Vector3(0.08, 0.02, 0.02)
+      );
+
+      // Small soft right middle-lobe bevel cap for added front realism
+      const rMidCapGeo = new THREE.SphereGeometry(0.68, 22, 18);
+      rMidCapGeo.scale(1.18, 0.56, 0.52);
+      const rMidCap = new THREE.Mesh(rMidCapGeo, innerLobeMat);
+      rMidCap.position.set(-0.52, -0.38, 0.76);
+      rMidCap.rotation.z = 0.24;
+      rMidCap.userData.isLungShell = true;
+      rightLungGroup.add(rMidCap);
+
+      lungsGroup.add(rightLungGroup);
+
+      // Left Lung (anatomical left = viewer right, +x): slightly narrower, cardiac notch, 2 lobes
+      const leftLungGroup = new THREE.Group();
+      leftLungGroup.name = 'lung-left';
+      leftLungGroup.position.set(1.94, 0.04, 0);
+
+      const lMain = buildLungShell(true, -2.1, 2.52, 1.44, 1.2);
+      leftLungGroup.add(lMain);
+
+      const lObliqueFissure = buildFissureCurve(
+        [
+          new THREE.Vector3(0.32, -1.62, 0.82),
+          new THREE.Vector3(0.92, -0.82, 0.98),
+          new THREE.Vector3(1.36, 0.08, 0.56),
+          new THREE.Vector3(1.24, 1.0, -0.36),
+          new THREE.Vector3(0.58, 1.68, -0.72),
+        ],
+        'left-oblique-fissure'
+      );
+      lObliqueFissure.position.set(-0.08, 0.02, 0.04);
+      leftLungGroup.add(lObliqueFissure);
+
+      addFissureGroove(
+        leftLungGroup,
+        [
+          new THREE.Vector3(0.32, -1.62, 0.8),
+          new THREE.Vector3(0.92, -0.82, 0.96),
+          new THREE.Vector3(1.34, 0.08, 0.54),
+          new THREE.Vector3(1.21, 1.0, -0.34),
+          new THREE.Vector3(0.56, 1.66, -0.7),
+        ],
+        0.028,
+        new THREE.Vector3(-0.08, 0.02, 0.02)
+      );
+
+      lungsGroup.add(leftLungGroup);
       group.add(lungsGroup);
 
-      // Magnified Alveolar Capillary Cluster
+      // --- CURVED MUSCULAR DIAPHRAGM DOME ---
+      const diaphragmGroup = new THREE.Group();
+      diaphragmGroup.name = 'diaphragm';
+      diaphragmGroup.position.set(0, -1.92, -0.05);
+
+      const domeGeo = new THREE.SphereGeometry(3.45, 36, 18, 0, Math.PI * 2, 0, Math.PI * 0.44);
+      domeGeo.scale(1.02, 0.36, 0.48);
+      const diaphragmMat = new THREE.MeshStandardMaterial({
+        map: diaphragmMap,
+        color: 0xc26765,
+        roughness: 0.62,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+      });
+      const domeMesh = new THREE.Mesh(domeGeo, diaphragmMat);
+      domeMesh.position.set(0, -0.52, 0);
+      domeMesh.userData.sketchColor = 0xf43f5e;
+      diaphragmGroup.add(domeMesh);
+
+      // Central aponeurotic tendon patch on top center of diaphragm
+      const tendonGeo = new THREE.CylinderGeometry(1.08, 1.18, 0.08, 22);
+      tendonGeo.scale(1.15, 1, 0.65);
+      const tendonMat = new THREE.MeshStandardMaterial({
+        color: 0xe6d4cf,
+        roughness: 0.52,
+        metalness: 0.02,
+      });
+      const tendon = new THREE.Mesh(tendonGeo, tendonMat);
+      tendon.position.set(0, 0.66, 0.08);
+      tendon.userData.sketchColor = 0xe2e8f0;
+      diaphragmGroup.add(tendon);
+
+      group.add(diaphragmGroup);
+
+      // --- MAGNIFIED ALVEOLAR SAC & CAPILLARY MESH CALLOUT ---
       const alveoliGroup = new THREE.Group();
       alveoliGroup.name = 'alveoli-cluster';
-      alveoliGroup.position.set(0, -3.0, 1.0);
-      for (let i = 0; i < 14; i++) {
-        const alvGeo = new THREE.SphereGeometry(0.38, 16, 16);
-        const alvMat = new THREE.MeshStandardMaterial({
-          color: i % 2 === 0 ? 0xef4444 : 0x3b82f6,
-          roughness: 0.3,
-        });
-        const alv = new THREE.Mesh(alvGeo, alvMat);
-        const phi = Math.acos(-1 + (2 * i) / 14);
-        const theta = Math.sqrt(14 * Math.PI) * phi;
-        alv.position.set(0.6 * Math.cos(theta) * Math.sin(phi), 0.6 * Math.sin(theta) * Math.sin(phi), 0.6 * Math.cos(phi));
-        alveoliGroup.add(alv);
+      alveoliGroup.position.set(0, -3.1, 0.92);
+
+      // Delicate terminal bronchiole stem feeding alveolar grape cluster
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.09, 0.65, 10),
+        airwayMat
+      );
+      stem.position.set(0, 0.66, 0);
+      alveoliGroup.add(stem);
+
+      const alveolarSacMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf4b6b8,
+        roughness: 0.36,
+        metalness: 0.0,
+        clearcoat: 0.35,
+        clearcoatRoughness: 0.25,
+      });
+
+      const sacGeo = new THREE.SphereGeometry(0.24, 16, 14);
+      const capGeo = new THREE.TorusGeometry(0.275, 0.022, 8, 22);
+      for (let i = 0; i < 12; i++) {
+        const phi = Math.acos(-1 + (2 * (i + 0.5)) / 12);
+        const theta = Math.sqrt(12 * Math.PI) * phi;
+        const r = 0.42;
+        const ax = r * Math.cos(theta) * Math.sin(phi);
+        const ay = r * Math.sin(theta) * Math.sin(phi);
+        const az = r * Math.cos(phi);
+
+        const sac = new THREE.Mesh(sacGeo, alveolarSacMat);
+        sac.position.set(ax, ay, az);
+        sac.userData.sketchColor = 0xfda4af;
+        alveoliGroup.add(sac);
+
+        // Wrapping oxygenated red / deoxygenated blue capillary loops
+        if (i % 2 === 0) {
+          const cap = new THREE.Mesh(
+            capGeo,
+            i % 4 === 0 ? pulmonaryVeinMat : pulmonaryArteryMat
+          );
+          cap.position.set(ax, ay, az);
+          cap.rotation.set(phi * 1.1, theta * 0.8, 0.4);
+          cap.userData.sketchColor = i % 4 === 0 ? 0xf43f5e : 0x3b82f6;
+          alveoliGroup.add(cap);
+        }
       }
+
       group.add(alveoliGroup);
       break;
     }
@@ -1309,25 +1870,79 @@ function createSubjectModel(modelType: Model3DType, renderMode: 'shaded' | 'sket
   }
 
   if (renderMode === 'sketch') {
-    group.traverse((obj) => {
-      if ((obj as any).isMesh) {
-        const mesh = obj as THREE.Mesh;
-        const origColor = (mesh.material as any)?.color?.getHex?.() || 0x00f5ff;
-        const wireColor =
-          origColor === 0xef4444 || origColor === 0x991b1b || origColor === 0xb91c1c
-            ? 0xf43f5e
-            : origColor === 0xfbbf24 || origColor === 0xeab308
-            ? 0xfbbf24
-            : 0x38bdf8;
+    if (modelType === 'respiratory-lungs-3d') {
+      // Clean medical blueprint sketch: translucent silhouette shells + crisp anatomical fissure,
+      // cartilage, bronchus, diaphragm, and contour lines instead of harsh dense wireframe noise.
+      const contourAdds: Array<{ parent: THREE.Object3D; lines: THREE.LineSegments }> = [];
+      group.traverse((obj) => {
+        if ((obj as any).isLine) {
+          const line = obj as THREE.Line;
+          line.material = new THREE.LineBasicMaterial({
+            color: 0xf43f5e,
+            transparent: true,
+            opacity: 0.95,
+          });
+          return;
+        }
+        if ((obj as any).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.userData.isLungShell) {
+            mesh.material = new THREE.MeshBasicMaterial({
+              color: 0x0ea5e9,
+              transparent: true,
+              opacity: 0.14,
+              depthWrite: false,
+            });
+            const edges = new THREE.LineSegments(
+              new THREE.EdgesGeometry(mesh.geometry, 18),
+              new THREE.LineBasicMaterial({
+                color: 0x38bdf8,
+                transparent: true,
+                opacity: 0.52,
+              })
+            );
+            edges.position.copy(mesh.position);
+            edges.rotation.copy(mesh.rotation);
+            edges.scale.copy(mesh.scale);
+            if (mesh.parent) contourAdds.push({ parent: mesh.parent, lines: edges });
+          } else if (mesh.userData.isFissureGroove) {
+            mesh.visible = false;
+          } else {
+            const origColor =
+              mesh.userData.sketchColor ??
+              (mesh.material as any)?.color?.getHex?.() ??
+              0x38bdf8;
+            mesh.material = new THREE.MeshBasicMaterial({
+              color: origColor,
+              wireframe: true,
+              transparent: true,
+              opacity: 0.72,
+            });
+          }
+        }
+      });
+      contourAdds.forEach(({ parent, lines }) => parent.add(lines));
+    } else {
+      group.traverse((obj) => {
+        if ((obj as any).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          const origColor = (mesh.material as any)?.color?.getHex?.() || 0x00f5ff;
+          const wireColor =
+            origColor === 0xef4444 || origColor === 0x991b1b || origColor === 0xb91c1c
+              ? 0xf43f5e
+              : origColor === 0xfbbf24 || origColor === 0xeab308
+              ? 0xfbbf24
+              : 0x38bdf8;
 
-        mesh.material = new THREE.MeshBasicMaterial({
-          color: wireColor,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.85,
-        });
-      }
-    });
+          mesh.material = new THREE.MeshBasicMaterial({
+            color: wireColor,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.85,
+          });
+        }
+      });
+    }
 
     // Technical 3D coordinate axes and blueprint ring
     const axes = new THREE.AxesHelper(4.5);
@@ -1391,15 +2006,37 @@ function updateModelAnimations(
 
     case 'respiratory-lungs-3d': {
       const bpm = sliderValue ?? 16;
-      const breatheSpeed = (bpm / 16) * 1.8;
-      const breatheAmp = (toggleState ?? true) ? 0.12 : 0.03;
-      const breathe = 1 + breatheAmp * Math.sin(t * breatheSpeed);
+      const tidalMl = secondarySliderValue ?? 500;
+      const breatheSpeed = (bpm / 16) * 1.65;
+      // Normalize tidal volume (200-1200 mL) into gentle anatomical expansion amplitude
+      const volFactor = THREE.MathUtils.clamp((tidalMl - 200) / 1000, 0.25, 1.0);
+      const isActive = toggleState ?? true;
+      const baseAmp = isActive ? 0.045 + volFactor * 0.065 : 0.025;
+      // Smooth physiological breath cycle (slightly gentler exhale curve)
+      const rawPhase = (Math.sin(t * breatheSpeed) + 1) * 0.5;
+      const inhale = Math.pow(rawPhase, 0.9);
+
       const lungs = group.getObjectByName('lung-lobes');
-      if (lungs) lungs.scale.set(breathe, breathe, breathe);
+      if (lungs) {
+        const sx = 1 + baseAmp * inhale;
+        const sy = 1 + baseAmp * 0.72 * inhale;
+        const sz = 1 + baseAmp * 0.92 * inhale;
+        lungs.scale.set(sx, sy, sz);
+        lungs.position.y = -0.14 * baseAmp * 8 * inhale;
+      }
+
+      // Diaphragm contracts (flattens & drops down) on inhalation, arches upward on exhalation
+      const diaphragm = group.getObjectByName('diaphragm');
+      if (diaphragm) {
+        diaphragm.position.y = -1.92 - inhale * (0.28 + volFactor * 0.14);
+        diaphragm.scale.set(1 + baseAmp * 0.35 * inhale, 1 - inhale * 0.28, 1 + baseAmp * 0.25 * inhale);
+      }
+
       const alv = group.getObjectByName('alveoli-cluster');
       if (alv) {
-        alv.rotation.y = t * 0.5;
-        alv.scale.set(breathe, breathe, breathe);
+        alv.rotation.y = t * 0.38;
+        const aScale = 1 + baseAmp * 0.9 * inhale;
+        alv.scale.set(aScale, aScale, aScale);
       }
       break;
     }
@@ -1847,14 +2484,192 @@ function updateModelAnimations(
   }
 }
 
+function createLungPleuralTextures(): {
+  colorMap: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const cCtx = colorCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = size;
+  bumpCanvas.height = size;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rCtx = roughCanvas.getContext('2d')!;
+
+  // Base healthy coral-pink lung parenchyma gradient
+  const grad = cCtx.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, '#e39a97');
+  grad.addColorStop(0.5, '#d67e7c');
+  grad.addColorStop(1, '#c46c6d');
+  cCtx.fillStyle = grad;
+  cCtx.fillRect(0, 0, size, size);
+
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  rCtx.fillStyle = '#868686'; // ~0.52 base roughness
+  rCtx.fillRect(0, 0, size, size);
+
+  // Deterministic pseudo-random helper so lobes match cleanly across renders
+  let seed = 4219;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Organic soft mottling patches
+  for (let i = 0; i < 140; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const rad = 12 + rand() * 34;
+    const light = rand() > 0.45;
+    const mGrad = cCtx.createRadialGradient(x, y, 2, x, y, rad);
+    mGrad.addColorStop(0, light ? 'rgba(246, 185, 180, 0.24)' : 'rgba(155, 74, 80, 0.22)');
+    mGrad.addColorStop(1, 'rgba(214, 126, 124, 0)');
+    cCtx.fillStyle = mGrad;
+    cCtx.beginPath();
+    cCtx.arc(x, y, rad, 0, Math.PI * 2);
+    cCtx.fill();
+
+    // Gentle cushion bump
+    const bGrad = bCtx.createRadialGradient(x, y, 1, x, y, rad * 0.8);
+    bGrad.addColorStop(0, light ? 'rgba(220,220,220,0.38)' : 'rgba(85,85,85,0.28)');
+    bGrad.addColorStop(1, 'rgba(128,128,128,0)');
+    bCtx.fillStyle = bGrad;
+    bCtx.beginPath();
+    bCtx.arc(x, y, rad * 0.8, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  // Secondary pulmonary lobule network (subtle polygonal veins characteristic of real lungs)
+  const step = 36;
+  cCtx.lineWidth = 1.4;
+  bCtx.lineWidth = 2.0;
+  rCtx.lineWidth = 2.2;
+  for (let gy = -step; gy < size + step; gy += step) {
+    for (let gx = -step; gx < size + step; gx += step) {
+      const cx = gx + (rand() - 0.5) * 14;
+      const cy = gy + (rand() - 0.5) * 14;
+      const sides = 5 + Math.floor(rand() * 2);
+      const rad = 14 + rand() * 8;
+
+      cCtx.strokeStyle = 'rgba(130, 56, 66, 0.28)';
+      bCtx.strokeStyle = 'rgba(40, 40, 40, 0.52)';
+      rCtx.strokeStyle = 'rgba(175, 175, 175, 0.45)';
+
+      [cCtx, bCtx, rCtx].forEach((ctx) => {
+        ctx.beginPath();
+        for (let s = 0; s <= sides; s++) {
+          const ang = (s / sides) * Math.PI * 2 + (rand() - 0.5) * 0.16;
+          const px = cx + Math.cos(ang) * rad;
+          const py = cy + Math.sin(ang) * rad;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      });
+    }
+  }
+
+  // Delicate subpleural capillary branching streaks
+  for (let i = 0; i < 42; i++) {
+    let x = rand() * size;
+    let y = rand() * size;
+    let angle = rand() * Math.PI * 2;
+    cCtx.strokeStyle = i % 3 === 0 ? 'rgba(92, 62, 92, 0.24)' : 'rgba(150, 46, 56, 0.28)';
+    cCtx.lineWidth = 0.8 + rand() * 1.1;
+    cCtx.beginPath();
+    cCtx.moveTo(x, y);
+    for (let seg = 0; seg < 6; seg++) {
+      angle += (rand() - 0.5) * 0.85;
+      x += Math.cos(angle) * (8 + rand() * 10);
+      y += Math.sin(angle) * (8 + rand() * 10);
+      cCtx.lineTo(x, y);
+    }
+    cCtx.stroke();
+  }
+
+  const colorMap = new THREE.CanvasTexture(colorCanvas);
+  colorMap.colorSpace = THREE.SRGBColorSpace;
+  colorMap.wrapS = THREE.RepeatWrapping;
+  colorMap.wrapT = THREE.RepeatWrapping;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+
+  return { colorMap, bumpMap, roughnessMap };
+}
+
+function createMuscleFiberTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#bc615e';
+  ctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 64; i++) {
+    const x = (i / 64) * size;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(224, 152, 146, 0.22)' : 'rgba(116, 44, 48, 0.24)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.bezierCurveTo(x + 8, size * 0.33, x - 8, size * 0.66, x, size);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function disposeMaterialMaps(mat: any) {
+  if (!mat) return;
+  const mapKeys = ['map', 'bumpMap', 'roughnessMap', 'normalMap', 'emissiveMap', 'alphaMap', 'metalnessMap'];
+  mapKeys.forEach((k) => {
+    if (mat[k] && typeof mat[k].dispose === 'function') {
+      mat[k].dispose();
+      mat[k] = null;
+    }
+  });
+  if (typeof mat.dispose === 'function') mat.dispose();
+}
+
 function disposeGroup(group: THREE.Group) {
+  const disposedMaterials = new Set<any>();
   group.traverse((obj) => {
     if ((obj as any).geometry) (obj as any).geometry.dispose();
-    if ((obj as any).material) {
-      if (Array.isArray((obj as any).material)) {
-        (obj as any).material.forEach((m: any) => m.dispose());
-      } else {
-        (obj as any).material.dispose();
+    const mat = (obj as any).material;
+    if (mat) {
+      if (Array.isArray(mat)) {
+        mat.forEach((m: any) => {
+          if (!disposedMaterials.has(m)) {
+            disposedMaterials.add(m);
+            disposeMaterialMaps(m);
+          }
+        });
+      } else if (!disposedMaterials.has(mat)) {
+        disposedMaterials.add(mat);
+        disposeMaterialMaps(mat);
       }
     }
   });

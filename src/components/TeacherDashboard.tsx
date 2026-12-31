@@ -46,85 +46,75 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Top Banner with Clear Demonstration Label */}
-      <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-teal-950 rounded-2xl p-6 sm:p-8 text-white shadow-md border border-teal-500/20 mb-8">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400 text-slate-950 shadow-xs">
-                ⚠️ Demonstration Mode: Sample Data
-              </span>
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                Teacher Administration Portal
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
-              <Users className="w-7 h-7 text-teal-400" />
-              Classroom Insights & Pedagogical Performance
+      {/* Clean Editorial Header with Sample Data Notice */}
+      <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 mb-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
+          <div className="max-w-3xl">
+            <p className="text-xs font-medium text-amber-800 mb-2">
+              Teacher Portal · Demonstration view using sample class data
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+              Classroom Insights &amp; Lab Access
             </h1>
-            <p className="text-sm text-slate-300 mt-1 max-w-3xl">
-              Monitor student engagement in virtual laboratories, analyze conceptual misconceptions, and view quiz results for Grade 8 Science.
+            <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+              Open subject lab folders for class demos, review sample quiz performance, and check common student misconceptions.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={() => setShowLessonPlanModal(true)}
-              className="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5"
+              className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-medium text-xs rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <FileText className="w-4 h-4" />
-              View NGSS Lesson Guide
+              <FileText className="w-3.5 h-3.5 text-teal-700" />
+              Lesson guide
             </button>
             <button
+              type="button"
               onClick={() => onNavigate('heart-lab')}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs rounded-xl transition-all flex items-center gap-1.5"
+              className="px-4 py-2 bg-slate-900 hover:bg-teal-800 text-white font-semibold text-xs rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <ExternalLink className="w-4 h-4" />
-              Open Lab in Student View
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open virtual labs
             </button>
           </div>
         </div>
 
-        {/* Classroom Quick Stats Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-700/60">
-          <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700">
-            <span className="text-xs text-slate-400 font-medium block">Average Quiz Score</span>
-            <span className="text-2xl font-black text-teal-300 mt-0.5 block">
+        {/* Classroom Quick Metrics */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
+          <div>
+            <span className="text-xs text-slate-500 block">Average quiz score</span>
+            <span className="font-display text-2xl font-bold text-slate-900 mt-0.5 block tabular-nums">
               {avgScore} / 5.0
             </span>
-            <span className="text-[11px] text-teal-400 font-semibold">
-              {Math.round((Number(avgScore) / 5) * 100)}% class proficiency
+            <span className="text-xs text-teal-700 font-medium tabular-nums">
+              {Math.round((Number(avgScore) / 5) * 100)}% proficiency
             </span>
           </div>
 
-          <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700">
-            <span className="text-xs text-slate-400 font-medium block">Heart Lab Completion</span>
-            <span className="text-2xl font-black text-sky-300 mt-0.5 block">
+          <div>
+            <span className="text-xs text-slate-500 block">Lab completion</span>
+            <span className="font-display text-2xl font-bold text-slate-900 mt-0.5 block tabular-nums">
               {avgCompletion}%
             </span>
-            <span className="text-[11px] text-sky-400 font-semibold">
-              Active across 8 sample students
-            </span>
+            <span className="text-xs text-slate-500">Across 8 sample students</span>
           </div>
 
-          <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700">
-            <span className="text-xs text-slate-400 font-medium block">Average Lab Time</span>
-            <span className="text-2xl font-black text-amber-300 mt-0.5 block">
+          <div>
+            <span className="text-xs text-slate-500 block">Average lab time</span>
+            <span className="font-display text-2xl font-bold text-slate-900 mt-0.5 block tabular-nums">
               18.2 min
             </span>
-            <span className="text-[11px] text-amber-400 font-semibold">
-              High interactive dwell time
-            </span>
+            <span className="text-xs text-slate-500">Active exploration</span>
           </div>
 
-          <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700">
-            <span className="text-xs text-slate-400 font-medium block">Needs Review</span>
-            <span className="text-2xl font-black text-rose-400 mt-0.5 block">
-              {reviewCount} Students
+          <div>
+            <span className="text-xs text-slate-500 block">Needs review</span>
+            <span className="font-display text-2xl font-bold text-rose-700 mt-0.5 block tabular-nums">
+              {reviewCount} students
             </span>
-            <span className="text-[11px] text-rose-400 font-semibold">
-              Targeted misconception support
-            </span>
+            <span className="text-xs text-slate-500">Misconception follow-up</span>
           </div>
         </div>
       </div>

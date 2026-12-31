@@ -81,6 +81,73 @@ const TOPIC_CATEGORIES: TopicQuestions[] = [
   }
 ];
 
+function renderInlineMarkdown(text: string, isUserBubble: boolean): React.ReactNode[] {
+  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+      return (
+        <strong
+          key={idx}
+          className={isUserBubble ? 'font-semibold text-white' : 'font-semibold text-slate-900'}
+        >
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (token.startsWith('*') && token.endsWith('*') && token.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {token.slice(1, -1)}
+        </em>
+      );
+    }
+    if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+      return (
+        <code
+          key={idx}
+          className={`px-1 py-0.5 rounded text-[12px] font-mono ${
+            isUserBubble ? 'bg-slate-800 text-teal-200' : 'bg-slate-200/70 text-slate-900'
+          }`}
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{token}</React.Fragment>;
+  });
+}
+
+function renderMessageContent(text: string, isUserBubble: boolean): React.ReactNode {
+  const blocks = text.split(/\n{2,}/);
+  return (
+    <div className="space-y-2">
+      {blocks.map((block, bIdx) => {
+        const lines = block.split('\n').filter((l) => l.trim().length > 0);
+        const isBulletList =
+          lines.length > 0 && lines.every((l) => /^[-*•]\s+/.test(l.trim()));
+
+        if (isBulletList) {
+          return (
+            <ul key={bIdx} className="list-disc pl-5 space-y-1">
+              {lines.map((line, lIdx) => (
+                <li key={lIdx}>
+                  {renderInlineMarkdown(line.trim().replace(/^[-*•]\s+/, ''), isUserBubble)}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+
+        return (
+          <p key={bIdx} className="whitespace-pre-wrap">
+            {renderInlineMarkdown(block, isUserBubble)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 export const AIAssistant: React.FC<AIAssistantProps> = ({ initialPrompt, onClearInitialPrompt }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -115,32 +182,50 @@ What are you curious about today? Pick a quick question below or type your own!`
   });
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastInitialPromptRef = useRef<string>('');
 
-  // Check backend status on mount
+  // Check backend status on mount with unmount abort & ok check
   useEffect(() => {
-    fetch('/api/status')
-      .then((res) => res.json())
+    const controller = new AbortController();
+    fetch('/api/status', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        setBackendStatus({
-          hasApiKey: Boolean(data?.hasApiKey),
-          checked: true,
-        });
+        if (!controller.signal.aborted) {
+          setBackendStatus({
+            hasApiKey: Boolean(data?.hasApiKey),
+            checked: true,
+          });
+        }
       })
       .catch(() => {
-        setBackendStatus({
-          hasApiKey: false,
-          checked: true,
-        });
+        if (!controller.signal.aborted) {
+          setBackendStatus({
+            hasApiKey: false,
+            checked: true,
+          });
+        }
       });
+
+    return () => {
+      controller.abort();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, []);
 
   // Handle incoming initial prompt from other pages (e.g. Virtual Labs, Notes)
   useEffect(() => {
-    if (initialPrompt && initialPrompt.trim()) {
-      handleSendMessage(initialPrompt);
+    const cleaned = initialPrompt?.trim() || '';
+    if (cleaned && cleaned !== lastInitialPromptRef.current) {
+      lastInitialPromptRef.current = cleaned;
+      handleSendMessage(cleaned);
       if (onClearInitialPrompt) {
         onClearInitialPrompt();
       }
+    }
+    if (!cleaned) {
+      lastInitialPromptRef.current = '';
     }
   }, [initialPrompt]);
 
@@ -160,7 +245,7 @@ What are you curious about today? Pick a quick question below or type your own!`
 
     window.speechSynthesis.cancel();
     // Strip markdown formatting for cleaner speech
-    const cleanText = text.replace(/[*#💡🔍🤔]/g, '').trim();
+    const cleanText = text.replace(/[*#`💡🔍🤔👋]/g, '').trim();
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.rate = 1.0;
     utterance.pitch = 1.05;
@@ -171,9 +256,16 @@ What are you curious about today? Pick a quick question below or type your own!`
   };
 
   const handleCopy = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    if (!navigator.clipboard?.writeText) return;
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopiedId(id);
+        setTimeout(() => setCopiedId(null), 2000);
+      })
+      .catch(() => {
+        // Ignore clipboard permission errors in sandboxed iframes
+      });
   };
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -269,62 +361,52 @@ What are you curious about today? Pick a quick question below or type your own!`
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 flex flex-col h-[calc(100vh-140px)] min-h-[640px]">
-      {/* Header Card */}
-      <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm mb-3 sm:mb-4 border border-teal-500/20 shrink-0">
+      {/* Clean Editorial Header */}
+      <div className="bg-white rounded-xl p-4 sm:p-5 mb-3 sm:mb-4 border border-slate-200 shrink-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center text-teal-300">
-              <Bot className="w-6 h-6 text-teal-400" />
+            <div className="w-10 h-10 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700 shrink-0">
+              <Bot className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-extrabold text-white">VehaBot – STEM Science Mentor</h1>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                  Grades 5–9
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Instant interactive science mentor providing Socratic explanations, everyday analogies, and lab hints.
+              <h1 className="font-display text-xl font-bold text-slate-900">
+                VehaBot Science Mentor
+              </h1>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Grades 5–9 ·{' '}
+                {backendStatus.hasApiKey ? 'Live Gemini AI' : 'STEM Curriculum Guide'} ·
+                Step-by-step explanations and analogies
               </p>
             </div>
           </div>
 
-          {/* Configuration Controls: Grade level & Mode */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
-            {/* Grade Level Dropdown */}
-            <div className="flex items-center gap-1.5 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-              <span className="text-slate-400 font-medium">Target Level:</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
+            <div className="flex items-center gap-1.5 bg-[#F7F8F7] px-3 py-1.5 rounded-lg border border-slate-200">
+              <label htmlFor="mentor-grade-select" className="text-slate-500 font-medium">
+                Level:
+              </label>
               <select
+                id="mentor-grade-select"
                 value={gradeLevel}
                 onChange={(e) => setGradeLevel(Number(e.target.value) as GradeLevel)}
-                className="bg-transparent text-teal-300 font-bold focus:outline-hidden cursor-pointer"
+                className="bg-transparent text-slate-900 font-semibold focus:outline-none cursor-pointer"
               >
-                <option value={5} className="bg-slate-900 text-white">Grade 5 (Ages 10-11)</option>
-                <option value={6} className="bg-slate-900 text-white">Grade 6 (Ages 11-12)</option>
-                <option value={7} className="bg-slate-900 text-white">Grade 7 (Ages 12-13)</option>
-                <option value={8} className="bg-slate-900 text-white">Grade 8 (Ages 13-14)</option>
-                <option value={9} className="bg-slate-900 text-white">Grade 9 (Ages 14-15)</option>
+                <option value={5}>Grade 5 (Ages 10–11)</option>
+                <option value={6}>Grade 6 (Ages 11–12)</option>
+                <option value={7}>Grade 7 (Ages 12–13)</option>
+                <option value={8}>Grade 8 (Ages 13–14)</option>
+                <option value={9}>Grade 9 (Ages 14–15)</option>
               </select>
             </div>
 
-            {/* Mode Indicator Badge */}
-            <div className="flex items-center gap-1.5 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  backendStatus.hasApiKey ? 'bg-emerald-400' : 'bg-teal-400'
-                }`}
-              />
-              <span className="text-slate-200 font-medium">
-                {backendStatus.hasApiKey ? 'Live Gemini AI' : 'STEM Pedagogical Engine'}
-              </span>
-            </div>
-
             <button
+              type="button"
               onClick={handleResetChat}
-              className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors cursor-pointer font-medium"
               title="Reset Chat History"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
             </button>
           </div>
         </div>
@@ -359,19 +441,8 @@ What are you curious about today? Pick a quick question below or type your own!`
                       : 'bg-slate-50 text-slate-800 border border-slate-200/80 rounded-tl-xs shadow-xs'
                   }`}
                 >
-                  {/* Clean Markdown-like rendering */}
-                  <div className="whitespace-pre-wrap space-y-2">
-                    {msg.text.split('\n\n').map((paragraph, pIdx) => {
-                      if (paragraph.startsWith('**') || paragraph.includes('💡') || paragraph.includes('🔍') || paragraph.includes('🤔')) {
-                        return (
-                          <div key={pIdx} className="font-medium text-slate-800">
-                            {paragraph}
-                          </div>
-                        );
-                      }
-                      return <p key={pIdx}>{paragraph}</p>;
-                    })}
-                  </div>
+                  {/* Safe inline Markdown rendering with proper light/dark contrast */}
+                  {renderMessageContent(msg.text, isUser)}
                 </div>
 
                 {/* Footer details: timestamp, audio read, copy */}

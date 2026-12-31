@@ -1,12 +1,12 @@
 {
   "name": "VEHA – Virtual Experimental Hub for Academics",
   "short_name": "VEHA",
-  "description": "Interactive practical STEM education platform for Grades 5–9 with 3D science labs, heart anatomy exploration, AI learning assistant, and quizzes.",
+  "description": "Interactive practical STEM education platform for Grades 5–9 featuring 3D virtual science labs, technical sketch modes, comprehensive study notes for all topics, AI mentor, and quizzes.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#020617",
-  "theme_color": "#020617",
+  "background_color": "#f7f8f7",
+  "theme_color": "#f7f8f7",
   "categories": ["education", "science", "productivity"],
   "icons": [
     {

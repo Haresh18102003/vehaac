@@ -28,6 +28,7 @@ import {
   Layers,
   Activity,
   CheckCircle,
+  CheckCircle2,
   Box,
   FileCode,
   Lightbulb,
@@ -99,17 +100,15 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
   const [visitedLabIds, setVisitedLabIds] = useState<string[]>(() => readVisitedLabs());
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Persist audience mode
   const handleChangeAudienceMode = (mode: LabAudienceMode) => {
     setAudienceMode(mode);
     try {
       window.localStorage.setItem(AUDIENCE_STORAGE_KEY, mode);
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
   };
 
-  // Mark lab as explored when entering workspace
   const markLabVisited = (labId: string) => {
     setVisitedLabIds((prev) => {
       if (prev.includes(labId)) return prev;
@@ -117,7 +116,21 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
       try {
         window.localStorage.setItem(VISITED_LABS_STORAGE_KEY, JSON.stringify(updated));
       } catch {
-        // Ignore storage quota errors
+        // Ignore storage errors
+      }
+      return updated;
+    });
+  };
+
+  const toggleLabCompleted = (labId: string) => {
+    setVisitedLabIds((prev) => {
+      const updated = prev.includes(labId)
+        ? prev.filter((id) => id !== labId)
+        : [...prev, labId];
+      try {
+        window.localStorage.setItem(VISITED_LABS_STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
       }
       return updated;
     });
@@ -171,8 +184,9 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
   const [cameraPreset, setCameraPreset] = useState<'cinematic' | 'front' | 'top' | 'closeup'>(
     'cinematic'
   );
-  const [activeTabMode, setActiveTabMode] = useState<
-    'walkthrough' | 'components' | 'notes' | 'challenge' | 'teacher'
+  // Session guide tabs (components remain ALWAYS visible right beside the experiment)
+  const [activeGuideTab, setActiveGuideTab] = useState<
+    'walkthrough' | 'notes' | 'challenge' | 'teacher'
   >('walkthrough');
 
   const [stepIndex, setStepIndex] = useState<number>(0);
@@ -212,12 +226,11 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
     setRenderMode(preferredMode === 'diagram2d' || !labHas3D ? 'diagram2d' : 'shaded');
   }, [activeLab.id, activeLab.defaultView, activeLab.modelType, activeLab.supports3D]);
 
-  // If teacher switches to student mode while viewing the teacher guide tab, switch back to tour
   useEffect(() => {
-    if (audienceMode === 'student' && activeTabMode === 'teacher') {
-      setActiveTabMode('walkthrough');
+    if (audienceMode === 'student' && activeGuideTab === 'teacher') {
+      setActiveGuideTab('walkthrough');
     }
-  }, [audienceMode, activeTabMode]);
+  }, [audienceMode, activeGuideTab]);
 
   // Audio Pulse loop for Heart
   useEffect(() => {
@@ -267,18 +280,18 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
 
   const handleSelectComponent = (comp: LabComponentItem) => {
     setSelectedComponentId(comp.id);
-    if (activeTabMode === 'challenge' && activeLab.challenges[challengeIndex]) {
+    if (activeGuideTab === 'challenge' && activeLab.challenges[challengeIndex]) {
       const target = activeLab.challenges[challengeIndex];
       if (comp.id === target.targetId) {
         setChallengeFeedback({
           isCorrect: true,
-          message: `Correct — ${comp.name} is the exact component described.`,
+          message: `Correct — ${comp.name} is the right component.`,
         });
         setChallengeScore((s) => s + 1);
       } else {
         setChallengeFeedback({
           isCorrect: false,
-          message: `Not quite. You selected ${comp.name}. Hint: ${target.hint}`,
+          message: `Not quite. You picked ${comp.name}. Hint: ${target.hint}`,
         });
       }
     }
@@ -327,7 +340,7 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
   }
 
   // =========================================================
-  // MODE 2: FOCUSED 2D / 3D VIRTUAL LAB WORKSPACE
+  // MODE 2: SIMPLE EXPERIMENT SESSION (Stage + Side Components)
   // =========================================================
   const currentStep: LabStep | undefined = activeLab.steps[stepIndex];
   const activeComponent: LabComponentItem | undefined =
@@ -335,33 +348,31 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
   const topicNote = getNoteByTopicId(activeLab.id);
   const subjectFolder = folderContext?.subjectFolder || SUBJECT_LAB_FOLDERS[0];
   const topicFolder = folderContext?.topicFolder;
+  const isLabCompleted = visitedLabIds.includes(activeLab.id);
 
-  const panelTabs: {
-    id: 'walkthrough' | 'components' | 'notes' | 'challenge' | 'teacher';
+  const guideTabs: {
+    id: 'walkthrough' | 'notes' | 'challenge' | 'teacher';
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }[] =
     audienceMode === 'teacher'
       ? [
-          { id: 'teacher', label: 'Guide', icon: GraduationCap },
-          { id: 'walkthrough', label: 'Tour', icon: Compass },
-          { id: 'components', label: 'Parts', icon: Layers },
-          { id: 'notes', label: 'Notes', icon: BookOpen },
-          { id: 'challenge', label: 'Quiz', icon: Zap },
+          { id: 'teacher', label: 'Teaching guide', icon: GraduationCap },
+          { id: 'walkthrough', label: 'Guided steps', icon: Compass },
+          { id: 'notes', label: 'Study notes', icon: BookOpen },
+          { id: 'challenge', label: 'Quick check', icon: Zap },
         ]
       : [
-          { id: 'walkthrough', label: 'Tour', icon: Compass },
-          { id: 'components', label: 'Parts', icon: Layers },
-          { id: 'notes', label: 'Notes', icon: BookOpen },
-          { id: 'challenge', label: 'Quiz', icon: Zap },
+          { id: 'walkthrough', label: 'Guided steps', icon: Compass },
+          { id: 'notes', label: 'Study notes', icon: BookOpen },
+          { id: 'challenge', label: 'Quick check', icon: Zap },
         ];
 
   return (
     <div className="min-h-[calc(100vh-64px)] bg-[#F7F8F7] text-slate-900 pb-16">
       {/* Compact Folder Breadcrumb & Quick-Switch Bar */}
       <div className="bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Breadcrumb path back to Subject & Topic folders */}
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <nav
             aria-label="Lab location"
             className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0 overflow-x-auto"
@@ -398,7 +409,6 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
             <span className="font-semibold text-slate-900 truncate">{activeLab.shortTitle}</span>
           </nav>
 
-          {/* Right controls: Switch Lab dropdown + Audience toggle + Share Link */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <select
               aria-label={`Switch lab in ${subjectFolder.name}`}
@@ -467,8 +477,8 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
         </div>
       </div>
 
-      {/* Main Content Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      {/* Main Container — full desktop presence for stage + components beside it */}
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         {/* Clean Editorial Lab Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-slate-200">
           <div className="max-w-3xl">
@@ -480,6 +490,8 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
               <span>{activeLab.grade}</span>
               <span aria-hidden="true">·</span>
               <span>{labFormatLabel(activeLab)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{activeLab.components.length} components</span>
               {audienceMode === 'teacher' && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -497,7 +509,21 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start md:self-auto">
+            {audienceMode === 'student' && (
+              <button
+                type="button"
+                onClick={() => toggleLabCompleted(activeLab.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  isLabCompleted
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {isLabCompleted ? 'Explored' : 'Mark done'}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleAskAI}
@@ -521,11 +547,13 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
           </div>
         </div>
 
-        {/* Two-Zone Sandbox Layout (7 cols Stage + Controls, 5 cols Guided Deck) */}
+        {/* ========================================================= */}
+        {/* MAIN EXPERIMENT SESSION: STAGE (LEFT) + COMPONENTS (RIGHT) */}
+        {/* ========================================================= */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT ZONE: Interactive Visualization Stage + Parameter Controls */}
-          <div className="lg:col-span-7 flex flex-col gap-4">
-            {/* View Mode & Camera Toolbar */}
+          {/* LEFT: Live 2D/3D Experiment Stage + Simple Controls (8 Cols) */}
+          <div className="lg:col-span-8 flex flex-col gap-4">
+            {/* Simple Mode & Camera Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto max-w-full">
                 {supports3D && (
@@ -615,10 +643,10 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
               </div>
             </div>
 
-            {/* High-Contrast Interactive Canvas Stage */}
-            <div className="bg-slate-950 rounded-xl overflow-hidden border border-slate-800 p-2 sm:p-3 flex flex-col justify-center min-h-[440px] sm:min-h-[500px]">
+            {/* Interactive Simulation Canvas Stage */}
+            <div className="bg-slate-950 rounded-xl overflow-hidden border border-slate-800 p-2 sm:p-3 flex flex-col justify-center min-h-[440px] sm:min-h-[520px]">
               {renderMode === 'diagram2d' || !supports3D || !activeLab.modelType ? (
-                <div className="w-full h-full min-h-[420px] sm:min-h-[480px] flex items-center justify-center">
+                <div className="w-full h-full min-h-[420px] sm:min-h-[500px] flex items-center justify-center">
                   <TwoDimensionalTopicViewer
                     topicId={activeLab.id}
                     sliderValue={sliderValue}
@@ -630,7 +658,7 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
                   />
                 </div>
               ) : (
-                <div className="w-full h-full min-h-[420px] sm:min-h-[480px] relative">
+                <div className="w-full h-full min-h-[420px] sm:min-h-[500px] relative">
                   <ThreeVideoCanvas
                     modelType={activeLab.modelType}
                     renderMode={renderMode === 'sketch' ? 'sketch' : 'shaded'}
@@ -644,7 +672,7 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
               )}
             </div>
 
-            {/* Labeled Experiment Controls */}
+            {/* Simple Controls Directly Below Canvas */}
             <div className="bg-white border border-slate-200 rounded-xl p-5">
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2">
@@ -765,87 +793,396 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
             </div>
           </div>
 
-          {/* RIGHT ZONE: Guided Walkthrough, Parts, Study Notes, Quiz & Teacher Guide */}
-          <div className="lg:col-span-5 flex flex-col gap-4">
-            {/* Segmented Mode Tabs */}
-            <div
-              className={`grid gap-1 p-1 bg-slate-200/70 rounded-lg ${
-                panelTabs.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
-              }`}
-            >
-              {panelTabs.map((tab) => {
+          {/* RIGHT: ALWAYS-VISIBLE EXPERIMENT COMPONENTS BESIDE THE STAGE (4 Cols) */}
+          <aside
+            aria-label="Experiment components"
+            className="lg:col-span-4 lg:sticky lg:top-20 bg-white border border-slate-200 rounded-xl overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Layers className={`w-4 h-4 shrink-0 ${subjectFolder.accentText}`} />
+                <h2 className="font-display text-base font-semibold text-slate-900 truncate">
+                  Experiment Components
+                </h2>
+              </div>
+              <span className="text-xs text-slate-500 tabular-nums shrink-0">
+                {activeLab.components.length} parts
+              </span>
+            </div>
+
+            <div className="p-4 space-y-2 max-h-[340px] overflow-y-auto">
+              <p className="text-xs text-slate-500 px-1 pb-1">
+                {activeGuideTab === 'challenge'
+                  ? 'Click the matching component below to answer the quick check.'
+                  : 'Select any part to see its role and highlight it in the 2D model.'}
+              </p>
+
+              {activeLab.components.map((comp, idx) => {
+                const isSelected = comp.id === selectedComponentId;
+                return (
+                  <button
+                    key={comp.id}
+                    type="button"
+                    onClick={() => handleSelectComponent(comp)}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-slate-900 border-slate-900 text-white'
+                        : 'bg-[#F7F8F7] border-slate-200 text-slate-800 hover:bg-slate-100 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2">
+                        <span
+                          className={`text-[11px] font-mono tabular-nums ${
+                            isSelected ? 'text-teal-300' : 'text-slate-400'
+                          }`}
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-sm font-semibold truncate">{comp.name}</span>
+                      </div>
+                      <span
+                        className={`text-xs block pl-6 ${
+                          isSelected ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {comp.category}
+                      </span>
+                    </div>
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 ${
+                        isSelected ? 'text-teal-300' : 'text-slate-400'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Component Live Details */}
+            {activeComponent && (
+              <div className="p-5 border-t border-slate-200 bg-[#FAFBFA] space-y-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="font-display text-base font-semibold text-slate-900">
+                    {activeComponent.name}
+                  </h3>
+                  <span className={`text-xs font-medium ${subjectFolder.accentText}`}>
+                    {activeComponent.category}
+                  </span>
+                </div>
+
+                <div className="space-y-2 text-xs leading-relaxed">
+                  <div>
+                    <span className="font-semibold text-slate-900">Primary role: </span>
+                    <span className="text-slate-600">{activeComponent.role}</span>
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-900">How it works: </span>
+                    <span className="text-slate-600">{activeComponent.mechanism}</span>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200/80 flex items-start gap-2 text-slate-700">
+                    <Lightbulb className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5" />
+                    <span>{activeComponent.funFact}</span>
+                  </div>
+                </div>
+
+                {supports3D && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRenderMode(renderMode === 'sketch' ? 'shaded' : 'sketch')
+                    }
+                    className="w-full mt-1 py-2 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-800 transition-colors cursor-pointer"
+                  >
+                    {renderMode === 'sketch'
+                      ? 'Switch back to 3D model'
+                      : 'Inspect in 3D sketch view'}
+                  </button>
+                )}
+              </div>
+            )}
+          </aside>
+        </div>
+
+        {/* ========================================================= */}
+        {/* SESSION COMPANION: GUIDED STEPS, NOTES, QUIZ & TEACHER GUIDE */}
+        {/* (Placed cleanly below so side Components never get hidden) */}
+        {/* ========================================================= */}
+        <section className="space-y-4 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto max-w-full">
+              {guideTabs.map((tab) => {
                 const Icon = tab.icon;
-                const isActive = activeTabMode === tab.id;
+                const isActive = activeGuideTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setActiveTabMode(tab.id)}
-                    className={`py-2 px-1 rounded-md text-xs font-semibold flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    onClick={() => setActiveGuideTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span className="truncate">{tab.label}</span>
+                    {tab.label}
                   </button>
                 );
               })}
             </div>
 
-            {/* TEACHER GUIDE TAB */}
-            {activeTabMode === 'teacher' && (
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
-                <div className="pb-3 border-b border-slate-100">
-                  <p className="text-xs font-medium text-teal-800">Classroom Teaching Guide</p>
-                  <h2 className="font-display text-lg font-semibold text-slate-900 mt-0.5">
-                    {activeLab.shortTitle} Lesson Plan
+            {activeGuideTab === 'walkthrough' && (
+              <span className="text-xs text-slate-500 tabular-nums">
+                Step {stepIndex + 1} of {activeLab.steps.length}
+              </span>
+            )}
+          </div>
+
+          {/* GUIDED STEPS */}
+          {activeGuideTab === 'walkthrough' && currentStep && (
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+                <div className="max-w-3xl space-y-3">
+                  <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+                    <span className={`font-semibold ${subjectFolder.accentText}`}>
+                      Step {stepIndex + 1}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{currentStep.title}</span>
+                  </div>
+                  <h2 className="font-display text-xl font-semibold text-slate-900 leading-snug">
+                    {currentStep.heading}
                   </h2>
-                  <p className="text-xs text-slate-600 mt-1">{activeLab.curriculumStandard}</p>
+                  <p className="text-sm text-slate-700 leading-relaxed">{currentStep.summary}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    <strong className="text-slate-900">How it works:</strong>{' '}
+                    {currentStep.mechanics}
+                  </p>
+                  <div className="pt-2 flex items-start gap-2 text-xs text-slate-700">
+                    <Lightbulb className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-slate-900">Key takeaway:</strong>{' '}
+                      {currentStep.keyTakeaway}
+                    </span>
+                  </div>
                 </div>
 
-                <div>
-                  <h3 className="text-xs font-semibold text-slate-900 mb-2">
-                    Suggested 4-Step Class Flow
-                  </h3>
-                  <ol className="space-y-2 text-xs text-slate-700 leading-relaxed list-decimal list-inside">
-                    <li>
-                      Open in front of the class and ask students to predict what changes when you
-                      adjust <strong className="text-slate-900">{activeLab.controls.sliderLabel || 'the main variable'}</strong>.
-                    </li>
-                    <li>
-                      Walk through all <strong className="text-slate-900">{activeLab.steps.length} guided steps</strong>{' '}
-                      using the Tour tab while highlighting each structure in Parts.
-                    </li>
-                    <li>
-                      Switch between 2D and 3D views (if available) so visual and analytical learners
-                      connect structure to graphs.
-                    </li>
-                    <li>
-                      Close with the quick component quiz ({activeLab.challenges.length}{' '}
-                      {activeLab.challenges.length === 1 ? 'prompt' : 'prompts'}) or full{' '}
-                      {subjectFolder.name} quiz.
-                    </li>
-                  </ol>
+                {/* Step Selector Dots & Prev/Next */}
+                <div className="flex flex-col items-start md:items-end gap-4 shrink-0">
+                  <div className="flex items-center gap-1.5">
+                    {activeLab.steps.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setStepIndex(idx)}
+                        aria-label={`Go to step ${idx + 1}`}
+                        className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                          idx === stepIndex
+                            ? 'bg-teal-700 w-6'
+                            : idx < stepIndex
+                            ? 'bg-teal-300 w-2.5'
+                            : 'bg-slate-200 w-2.5'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setStepIndex((s) => Math.max(0, s - 1))}
+                      disabled={stepIndex === 0}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (stepIndex < activeLab.steps.length - 1) {
+                          setStepIndex((s) => s + 1);
+                        } else {
+                          setActiveGuideTab('challenge');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 hover:bg-teal-800 text-white cursor-pointer transition-colors"
+                    >
+                      {stepIndex === activeLab.steps.length - 1 ? 'Try quick check' : 'Next step'}
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
+              </div>
+            </div>
+          )}
 
-                {topicNote?.commonMisconceptions && topicNote.commonMisconceptions.length > 0 && (
-                  <div className="pt-4 border-t border-slate-100 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                      Common Misconception to Address
+          {/* STUDY NOTES */}
+          {activeGuideTab === 'notes' && (
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+              {!topicNote ? (
+                <p className="text-sm text-slate-500 text-center py-4">
+                  No study notes are linked to this lab yet.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                    <div>
+                      <h2 className="font-display text-lg font-semibold text-slate-900">
+                        {topicNote.shortTitle}
+                      </h2>
+                      <p className="text-xs text-slate-500 tabular-nums">
+                        {topicNote.readTimeMinutes} min read · {topicNote.grade}
+                      </p>
                     </div>
-                    <p className="text-xs text-slate-700 italic">
-                      “{topicNote.commonMisconceptions[0].myth}”
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenTopicNotes
+                          ? onOpenTopicNotes(topicNote.id)
+                          : onNavigate('notes')
+                      }
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-teal-800 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      Open full notes & flashcards
+                    </button>
+                  </div>
+
+                  <p className="text-sm text-slate-700 leading-relaxed max-w-4xl">
+                    {topicNote.summary}
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    {topicNote.coreConcepts.slice(0, 2).map((concept, idx) => (
+                      <div key={idx} className="bg-[#F7F8F7] rounded-lg p-4 space-y-1">
+                        <h3 className="text-sm font-semibold text-slate-900">{concept.title}</h3>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          {concept.explanation}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {topicNote.equationsAndLaws && topicNote.equationsAndLaws.length > 0 && (
+                    <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs">
+                      <span className="font-semibold text-slate-900">
+                        {topicNote.equationsAndLaws[0].name}:
+                      </span>
+                      {topicNote.equationsAndLaws[0].formula && (
+                        <code className="font-mono font-semibold text-teal-800">
+                          {topicNote.equationsAndLaws[0].formula}
+                        </code>
+                      )}
+                      <span className="text-slate-600">
+                        {topicNote.equationsAndLaws[0].explanation}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* QUICK CHECK (linked directly to side Components panel!) */}
+          {activeGuideTab === 'challenge' && (
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-slate-900">
+                    Quick Identify Check
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Click the matching part in the Experiment Components panel beside the lab (or
+                    below).
+                  </p>
+                </div>
+                <span className="text-xs font-mono font-semibold text-teal-800 tabular-nums">
+                  Score: {challengeScore}
+                </span>
+              </div>
+
+              {activeLab.challenges[challengeIndex] ? (
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-xs text-slate-500 tabular-nums">
+                      Question {challengeIndex + 1} of {activeLab.challenges.length}
                     </p>
-                    <p className="text-xs text-emerald-800 leading-relaxed">
-                      <strong>Reality:</strong> {topicNote.commonMisconceptions[0].scientificReality}
+                    <p className="text-base font-semibold text-slate-900 mt-1 leading-snug">
+                      {activeLab.challenges[challengeIndex].prompt}
                     </p>
                   </div>
-                )}
 
-                <div className="pt-4 border-t border-slate-100 flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    {activeLab.components.map((comp) => (
+                      <button
+                        key={comp.id}
+                        type="button"
+                        onClick={() => handleSelectComponent(comp)}
+                        className="px-3.5 py-2 rounded-lg bg-[#F7F8F7] hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-900 transition-colors cursor-pointer"
+                      >
+                        {comp.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  {challengeFeedback && (
+                    <div
+                      className={`p-3.5 rounded-lg border text-xs flex items-start gap-2 ${
+                        challengeFeedback.isCorrect
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                          : 'bg-rose-50 border-rose-200 text-rose-900'
+                      }`}
+                    >
+                      {challengeFeedback.isCorrect ? (
+                        <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                      ) : (
+                        <HelpCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+                      )}
+                      <span>{challengeFeedback.message}</span>
+                    </div>
+                  )}
+
+                  <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenQuizBySubject
+                          ? onOpenQuizBySubject(subjectFolder.subject)
+                          : onNavigate('quiz')
+                      }
+                      className="text-xs font-medium text-teal-800 hover:underline cursor-pointer"
+                    >
+                      Open full {subjectFolder.name} quiz
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNextChallenge}
+                      className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-teal-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Next question
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-600 py-4">
+                  No quick check questions for this lab yet. Try the full subject quiz!
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* TEACHER GUIDE */}
+          {activeGuideTab === 'teacher' && (
+            <div className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-slate-900">
+                    Classroom Teaching Guide — {activeLab.shortTitle}
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">{activeLab.curriculumStandard}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={handleCopyLabLink}
@@ -864,318 +1201,51 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
                   </button>
                 </div>
               </div>
-            )}
 
-            {/* GUIDED WALKTHROUGH TAB */}
-            {activeTabMode === 'walkthrough' && currentStep && (
-              <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between min-h-[420px]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                    <span className="text-xs font-medium text-slate-600 tabular-nums">
-                      Step {stepIndex + 1} of {activeLab.steps.length} · {currentStep.title}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {activeLab.steps.map((_, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setStepIndex(idx)}
-                          aria-label={`Go to step ${idx + 1}`}
-                          className={`h-2 rounded-full transition-all cursor-pointer ${
-                            idx === stepIndex
-                              ? 'bg-teal-700 w-5'
-                              : idx < stepIndex
-                              ? 'bg-teal-300 w-2'
-                              : 'bg-slate-200 w-2'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <h2 className="font-display text-xl font-semibold text-slate-900 leading-snug">
-                    {currentStep.heading}
-                  </h2>
-                  <p className="text-sm text-slate-700 leading-relaxed mt-2">
-                    {currentStep.summary}
-                  </p>
-
-                  <div className="mt-5 pt-4 border-t border-slate-100 space-y-3">
-                    <div>
-                      <h3 className="text-xs font-semibold text-slate-900 mb-1">How it works</h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {currentStep.mechanics}
-                      </p>
-                    </div>
-
-                    <div className="bg-[#F7F8F7] rounded-lg p-3.5 flex items-start gap-2.5">
-                      <Lightbulb className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
-                      <div className="text-xs text-slate-700 leading-relaxed">
-                        <strong className="text-slate-900 block mb-0.5">Key takeaway</strong>
-                        {currentStep.keyTakeaway}
-                      </div>
-                    </div>
-                  </div>
+                  <h3 className="text-xs font-semibold text-slate-900 mb-2">
+                    Suggested 4-Step Class Flow
+                  </h3>
+                  <ol className="space-y-2 text-xs text-slate-700 leading-relaxed list-decimal list-inside">
+                    <li>
+                      Ask students to predict what happens when adjusting{' '}
+                      <strong className="text-slate-900">
+                        {activeLab.controls.sliderLabel || 'the main variable'}
+                      </strong>
+                      .
+                    </li>
+                    <li>
+                      Walk through all <strong className="text-slate-900">{activeLab.steps.length} guided steps</strong>{' '}
+                      while clicking matching parts in the Components panel beside the stage.
+                    </li>
+                    <li>
+                      Compare 2D and 3D views (where available) so learners link structure to graphs.
+                    </li>
+                    <li>
+                      Finish with the quick check or the full {subjectFolder.name} quiz.
+                    </li>
+                  </ol>
                 </div>
 
-                <div className="pt-4 mt-5 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setStepIndex((s) => Math.max(0, s - 1))}
-                    disabled={stepIndex === 0}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    Previous
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (stepIndex < activeLab.steps.length - 1) {
-                        setStepIndex((s) => s + 1);
-                      } else {
-                        setActiveTabMode('challenge');
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 hover:bg-teal-800 text-white cursor-pointer transition-colors"
-                  >
-                    <span>
-                      {stepIndex === activeLab.steps.length - 1 ? 'Try quick quiz' : 'Next step'}
-                    </span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* COMPONENT INSPECTOR TAB */}
-            {activeTabMode === 'components' && (
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h2 className="font-display text-base font-semibold text-slate-900">
-                    Parts & Structures
-                  </h2>
-                  <span className="text-xs text-slate-500 tabular-nums">
-                    {activeLab.components.length} items
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {activeLab.components.map((comp) => {
-                    const isSelected = comp.id === selectedComponentId;
-                    return (
-                      <button
-                        key={comp.id}
-                        type="button"
-                        onClick={() => handleSelectComponent(comp)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                          isSelected
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                        }`}
-                      >
-                        {comp.name}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {activeComponent && (
-                  <div className="pt-4 border-t border-slate-100 space-y-3">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="font-display text-lg font-semibold text-slate-900">
-                        {activeComponent.name}
-                      </h3>
-                      <span className="text-xs text-slate-500">{activeComponent.category}</span>
+                {topicNote?.commonMisconceptions && topicNote.commonMisconceptions.length > 0 && (
+                  <div className="bg-[#F7F8F7] rounded-lg p-4 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      Common Misconception to Address
                     </div>
-
-                    <div className="text-xs space-y-2.5 leading-relaxed">
-                      <div>
-                        <span className="font-semibold text-slate-900 block">Primary role</span>
-                        <p className="text-slate-600 mt-0.5">{activeComponent.role}</p>
-                      </div>
-                      <div>
-                        <span className="font-semibold text-slate-900 block">Mechanism</span>
-                        <p className="text-slate-600 mt-0.5">{activeComponent.mechanism}</p>
-                      </div>
-                      <div className="bg-[#F7F8F7] p-3 rounded-lg text-slate-700">
-                        <strong className="text-slate-900 block mb-0.5">Did you know?</strong>
-                        {activeComponent.funFact}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {supports3D && (
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-                    <span>Compare solid and wireframe geometry</span>
-                    <button
-                      type="button"
-                      onClick={() => setRenderMode(renderMode === 'sketch' ? 'shaded' : 'sketch')}
-                      className="font-semibold text-teal-800 hover:underline cursor-pointer"
-                    >
-                      {renderMode === 'sketch' ? 'Show 3D model' : 'Show 3D sketch'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* STUDY NOTES TAB */}
-            {activeTabMode === 'notes' && (
-              <div className="bg-white border border-slate-200 rounded-xl p-5 max-h-[600px] overflow-y-auto">
-                {!topicNote ? (
-                  <p className="text-sm text-slate-500 text-center py-6">
-                    No study notes are linked to this lab yet.
-                  </p>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-baseline justify-between pb-3 border-b border-slate-100">
-                      <h2 className="font-display text-base font-semibold text-slate-900">
-                        Study Notes
-                      </h2>
-                      <span className="text-xs text-slate-500 tabular-nums">
-                        {topicNote.readTimeMinutes} min read
-                      </span>
-                    </div>
-
-                    <p className="text-xs text-slate-700 leading-relaxed">{topicNote.summary}</p>
-
-                    <div className="space-y-3 pt-3 border-t border-slate-100">
-                      {topicNote.coreConcepts.slice(0, 2).map((concept, idx) => (
-                        <div key={idx}>
-                          <h3 className="text-xs font-semibold text-slate-900">{concept.title}</h3>
-                          <p className="text-xs text-slate-600 leading-relaxed mt-0.5">
-                            {concept.explanation}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    {topicNote.equationsAndLaws && topicNote.equationsAndLaws.length > 0 && (
-                      <div className="bg-[#F7F8F7] p-3.5 rounded-lg space-y-1">
-                        <div className="text-xs font-semibold text-slate-900">
-                          {topicNote.equationsAndLaws[0].name}
-                        </div>
-                        {topicNote.equationsAndLaws[0].formula && (
-                          <div className="font-mono text-xs font-semibold text-teal-800">
-                            {topicNote.equationsAndLaws[0].formula}
-                          </div>
-                        )}
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          {topicNote.equationsAndLaws[0].explanation}
-                        </p>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onOpenTopicNotes) {
-                          onOpenTopicNotes(topicNote.id);
-                        } else {
-                          onNavigate('notes');
-                        }
-                      }}
-                      className="w-full py-2.5 px-4 rounded-lg bg-slate-900 hover:bg-teal-800 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      Open full notes & flashcards
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* QUICK CHALLENGE TAB */}
-            {activeTabMode === 'challenge' && (
-              <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between min-h-[380px]">
-                <div>
-                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                    <h2 className="font-display text-base font-semibold text-slate-900">
-                      Quick Identify Quiz
-                    </h2>
-                    <span className="text-xs font-mono font-semibold text-teal-800 tabular-nums">
-                      Score: {challengeScore}
-                    </span>
-                  </div>
-
-                  {activeLab.challenges[challengeIndex] ? (
-                    <div className="space-y-4">
-                      <div>
-                        <p className="text-xs text-slate-500 tabular-nums">
-                          Question {challengeIndex + 1} of {activeLab.challenges.length}
-                        </p>
-                        <p className="text-sm font-semibold text-slate-900 mt-1 leading-snug">
-                          {activeLab.challenges[challengeIndex].prompt}
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {activeLab.components.map((comp) => (
-                          <button
-                            key={comp.id}
-                            type="button"
-                            onClick={() => handleSelectComponent(comp)}
-                            className="p-3 rounded-lg bg-[#F7F8F7] hover:bg-slate-100 border border-slate-200 text-left text-xs transition-colors cursor-pointer"
-                          >
-                            <span className="font-semibold text-slate-900 block">{comp.name}</span>
-                            <span className="text-slate-500">{comp.category}</span>
-                          </button>
-                        ))}
-                      </div>
-
-                      {challengeFeedback && (
-                        <div
-                          className={`p-3 rounded-lg border text-xs flex items-start gap-2 ${
-                            challengeFeedback.isCorrect
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                              : 'bg-rose-50 border-rose-200 text-rose-900'
-                          }`}
-                        >
-                          {challengeFeedback.isCorrect ? (
-                            <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                          ) : (
-                            <HelpCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
-                          )}
-                          <span>{challengeFeedback.message}</span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-sm text-slate-600 text-center py-8">
-                      No quick check questions for this lab yet. Try the full subject quiz!
+                    <p className="text-xs text-slate-700 italic">
+                      “{topicNote.commonMisconceptions[0].myth}”
                     </p>
-                  )}
-                </div>
-
-                <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onOpenQuizBySubject
-                        ? onOpenQuizBySubject(subjectFolder.subject)
-                        : onNavigate('quiz')
-                    }
-                    className="text-xs font-medium text-teal-800 hover:underline cursor-pointer"
-                  >
-                    Full {subjectFolder.name} quiz
-                  </button>
-                  {activeLab.challenges.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={handleNextChallenge}
-                      className="px-4 py-2 rounded-lg bg-slate-900 hover:bg-teal-800 text-white text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      Next question
-                    </button>
-                  )}
-                </div>
+                    <p className="text-xs text-emerald-800 leading-relaxed">
+                      <strong>Reality:</strong> {topicNote.commonMisconceptions[0].scientificReality}
+                    </p>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </section>
 
         {/* Previous / Next Lab within the Same Subject Folder */}
         <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -1187,7 +1257,9 @@ export const UnifiedVirtualLab: React.FC<UnifiedVirtualLabProps> = ({
             >
               <ArrowLeft className="w-4 h-4 text-slate-500 shrink-0" />
               <div>
-                <span className="text-xs text-slate-500 block">Previous in {subjectFolder.name}</span>
+                <span className="text-xs text-slate-500 block">
+                  Previous in {subjectFolder.name}
+                </span>
                 <span className="text-sm font-semibold text-slate-900">{prevLab.shortTitle}</span>
               </div>
             </button>

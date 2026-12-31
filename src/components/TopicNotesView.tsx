@@ -1,17 +1,16 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ALL_TOPIC_NOTES } from '../data/topicNotesData';
-import { TopicNote, Subject, NavTab } from '../types';
+import { getNoteImage } from '../data/noteImages';
+import { Subject, NavTab } from '../types';
 import {
   BookOpen,
   Search,
-  Filter,
   CheckCircle2,
   Bookmark,
   BookmarkCheck,
   Printer,
   Copy,
   Check,
-  ExternalLink,
   Sparkles,
   FlaskConical,
   Activity,
@@ -19,14 +18,12 @@ import {
   HelpCircle,
   AlertTriangle,
   Lightbulb,
-  FileText,
   Clock,
   Award,
-  ChevronRight,
-  ChevronDown,
-  RotateCcw,
   Eye,
-  Share2
+  ArrowLeft,
+  ArrowRight,
+  X,
 } from 'lucide-react';
 
 interface TopicNotesViewProps {
@@ -37,27 +34,56 @@ interface TopicNotesViewProps {
   initialTopicId?: string;
 }
 
+const SUBJECT_META: Record<
+  Subject,
+  { label: string; accentText: string; activeBg: string; softBg: string }
+> = {
+  biology: {
+    label: 'Biology',
+    accentText: 'text-emerald-700',
+    activeBg: 'bg-emerald-700 text-white',
+    softBg: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+  },
+  chemistry: {
+    label: 'Chemistry',
+    accentText: 'text-teal-700',
+    activeBg: 'bg-teal-700 text-white',
+    softBg: 'bg-teal-50 border-teal-200 text-teal-800',
+  },
+  physics: {
+    label: 'Physics',
+    accentText: 'text-blue-700',
+    activeBg: 'bg-blue-700 text-white',
+    softBg: 'bg-blue-50 border-blue-200 text-blue-800',
+  },
+  mathematics: {
+    label: 'Mathematics',
+    accentText: 'text-amber-700',
+    activeBg: 'bg-amber-700 text-white',
+    softBg: 'bg-amber-50 border-amber-200 text-amber-800',
+  },
+};
+
 export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
   onNavigate,
   onOpenLabTopic,
   onOpen3DVideo,
   onAskAIAboutTopic,
-  initialTopicId
+  initialTopicId,
 }) => {
-  // Topic selection state
   const [selectedTopicId, setSelectedTopicId] = useState<string>(
     initialTopicId || ALL_TOPIC_NOTES[0].id
   );
-
-  // Subject and grade filtering
   const [selectedSubject, setSelectedSubject] = useState<'all' | Subject>('all');
   const [selectedGrade, setSelectedGrade] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-
-  // Active section tab within the note view: 'all' | 'concepts' | 'vocab' | 'equations' | 'misconceptions' | 'flashcards'
   const [activeSectionFilter, setActiveSectionFilter] = useState<string>('all');
+  const [failedImageSrcs, setFailedImageSrcs] = useState<Record<string, boolean>>({});
 
-  // Bookmarking & Completed tracking in localStorage
+  const markImageFailed = (src: string) => {
+    setFailedImageSrcs((prev) => (prev[src] ? prev : { ...prev, [src]: true }));
+  };
+
   const [bookmarkedTopics, setBookmarkedTopics] = useState<Record<string, boolean>>(() => {
     try {
       const saved = localStorage.getItem('veha_bookmarked_notes');
@@ -76,18 +102,17 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
     }
   });
 
-  // Flashcards flip state
   const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
   const [revealedHints, setRevealedHints] = useState<Record<number, boolean>>({});
-
-  // Copy notification state
   const [copiedSummary, setCopiedSummary] = useState(false);
 
-  // Update selected topic if initialTopicId prop changes
   useEffect(() => {
     if (initialTopicId) {
       const found = ALL_TOPIC_NOTES.find(
-        (n) => n.id === initialTopicId || n.relatedLabId === initialTopicId || n.relatedVideoId === initialTopicId
+        (n) =>
+          n.id === initialTopicId ||
+          n.relatedLabId === initialTopicId ||
+          n.relatedVideoId === initialTopicId
       );
       if (found) {
         setSelectedTopicId(found.id);
@@ -95,14 +120,12 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
     }
   }, [initialTopicId]);
 
-  // Reset flashcards state when changing topics
   useEffect(() => {
     setFlippedCards({});
     setRevealedHints({});
     setCopiedSummary(false);
   }, [selectedTopicId]);
 
-  // Toggle bookmark
   const toggleBookmark = (topicId: string) => {
     setBookmarkedTopics((prev) => {
       const updated = { ...prev, [topicId]: !prev[topicId] };
@@ -115,7 +138,6 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
     });
   };
 
-  // Toggle reviewed
   const toggleReviewed = (topicId: string) => {
     setReviewedTopics((prev) => {
       const updated = { ...prev, [topicId]: !prev[topicId] };
@@ -128,7 +150,20 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
     });
   };
 
-  // Filtered topics list
+  // Accurate dynamic subject counts directly from data
+  const subjectCounts = useMemo(() => {
+    const counts: Record<Subject, number> = {
+      biology: 0,
+      chemistry: 0,
+      physics: 0,
+      mathematics: 0,
+    };
+    ALL_TOPIC_NOTES.forEach((n) => {
+      counts[n.subject] += 1;
+    });
+    return counts;
+  }, []);
+
   const filteredTopics = useMemo(() => {
     return ALL_TOPIC_NOTES.filter((note) => {
       const matchesSubject = selectedSubject === 'all' || note.subject === selectedSubject;
@@ -140,208 +175,96 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
         note.shortTitle.toLowerCase().includes(query) ||
         note.summary.toLowerCase().includes(query) ||
         note.badge.toLowerCase().includes(query) ||
-        note.vocabulary.some((v) => v.term.toLowerCase().includes(query) || v.definition.toLowerCase().includes(query)) ||
-        note.coreConcepts.some((c) => c.title.toLowerCase().includes(query) || c.explanation.toLowerCase().includes(query));
-
+        note.vocabulary.some(
+          (v) =>
+            v.term.toLowerCase().includes(query) || v.definition.toLowerCase().includes(query)
+        ) ||
+        note.coreConcepts.some(
+          (c) =>
+            c.title.toLowerCase().includes(query) || c.explanation.toLowerCase().includes(query)
+        );
       return matchesSubject && matchesGrade && matchesSearch;
     });
   }, [selectedSubject, selectedGrade, searchQuery]);
 
-  // Current active topic note
   const activeNote = useMemo(() => {
-    return ALL_TOPIC_NOTES.find((n) => n.id === selectedTopicId) || filteredTopics[0] || ALL_TOPIC_NOTES[0];
+    return (
+      ALL_TOPIC_NOTES.find((n) => n.id === selectedTopicId) ||
+      filteredTopics[0] ||
+      ALL_TOPIC_NOTES[0]
+    );
   }, [selectedTopicId, filteredTopics]);
 
-  // Copy note summary to clipboard
+  const activeMeta = SUBJECT_META[activeNote.subject];
+  const isBookmarked = Boolean(bookmarkedTopics[activeNote.id]);
+  const isReviewed = Boolean(reviewedTopics[activeNote.id]);
+  const masteredCount = Object.values(reviewedTopics).filter(Boolean).length;
+  const bookmarkedCount = Object.values(bookmarkedTopics).filter(Boolean).length;
+
   const handleCopySummary = () => {
-    if (!activeNote) return;
     const textToCopy = `VEHA STEM Notes: ${activeNote.title} (${activeNote.grade})\n\nSummary:\n${activeNote.summary}\n\nKey Concepts:\n${activeNote.coreConcepts.map((c, i) => `${i + 1}. ${c.title}: ${c.explanation}`).join('\n\n')}\n\nExam Tips:\n${activeNote.examTips.map((t) => `• ${t}`).join('\n')}`;
-    navigator.clipboard.writeText(textToCopy);
+    navigator.clipboard?.writeText(textToCopy).catch(() => {});
     setCopiedSummary(true);
     setTimeout(() => setCopiedSummary(false), 2000);
   };
 
-  // Print function
-  const handlePrint = () => {
-    window.print();
-  };
-
-  // Subject color badges
-  const getSubjectColor = (subject: Subject) => {
-    switch (subject) {
-      case 'biology':
-        return {
-          pill: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
-          badge: 'bg-emerald-600 text-white',
-          accent: 'text-emerald-400',
-          border: 'border-emerald-500/40',
-          ring: 'focus:ring-emerald-500',
-          bgLight: 'bg-emerald-950/30'
-        };
-      case 'chemistry':
-        return {
-          pill: 'bg-purple-500/10 text-purple-400 border-purple-500/30',
-          badge: 'bg-purple-600 text-white',
-          accent: 'text-purple-400',
-          border: 'border-purple-500/40',
-          ring: 'focus:ring-purple-500',
-          bgLight: 'bg-purple-950/30'
-        };
-      case 'physics':
-        return {
-          pill: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
-          badge: 'bg-amber-600 text-slate-950',
-          accent: 'text-amber-400',
-          border: 'border-amber-500/40',
-          ring: 'focus:ring-amber-500',
-          bgLight: 'bg-amber-950/30'
-        };
-      case 'mathematics':
-        return {
-          pill: 'bg-sky-500/10 text-sky-400 border-sky-500/30',
-          badge: 'bg-sky-600 text-white',
-          accent: 'text-sky-400',
-          border: 'border-sky-500/40',
-          ring: 'focus:ring-sky-500',
-          bgLight: 'bg-sky-950/30'
-        };
-    }
-  };
-
-  const activeColors = getSubjectColor(activeNote.subject);
-  const isBookmarked = !!bookmarkedTopics[activeNote.id];
-  const isReviewed = !!reviewedTopics[activeNote.id];
+  const currentIndex = ALL_TOPIC_NOTES.findIndex((n) => n.id === activeNote.id);
+  const prevTopic = currentIndex > 0 ? ALL_TOPIC_NOTES[currentIndex - 1] : null;
+  const nextTopic =
+    currentIndex >= 0 && currentIndex < ALL_TOPIC_NOTES.length - 1
+      ? ALL_TOPIC_NOTES[currentIndex + 1]
+      : null;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-8 px-4 sm:px-6 lg:px-8 selection:bg-teal-500 selection:text-white">
-      <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* ========================================================= */}
-        {/* TOP HERO BANNER & SEARCH HEADER                           */}
-        {/* ========================================================= */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-teal-950/40 to-slate-900 border border-teal-500/30 p-6 md:p-8 shadow-2xl">
-          <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
-          <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-teal-500/20 text-teal-300 border border-teal-400/30">
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Complete STEM Curriculum Revision Guide</span>
-                <span className="bg-teal-400 text-slate-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">
-                  18 Topics
-                </span>
-              </div>
-              <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
-                Academic Topic Study Notes
-              </h1>
-              <p className="text-sm md:text-base text-slate-300 max-w-2xl leading-relaxed">
-                Comprehensive, curriculum-aligned study guides for Biology, Chemistry, Physics, and Mathematics (Grades 5–9). Master core concepts, scientific laws, key terms, real-world models, and active recall flashcards.
-              </p>
-            </div>
-
-            {/* Quick Summary Stats */}
-            <div className="flex flex-wrap md:flex-nowrap items-center gap-3 w-full md:w-auto">
-              <div className="flex-1 md:flex-initial bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 text-center min-w-[110px]">
-                <div className="text-2xl font-black text-teal-400">18</div>
-                <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Topics</div>
-              </div>
-              <div className="flex-1 md:flex-initial bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 text-center min-w-[110px]">
-                <div className="text-2xl font-black text-emerald-400">
-                  {Object.values(reviewedTopics).filter(Boolean).length}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Mastered</div>
-              </div>
-              <div className="flex-1 md:flex-initial bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 text-center min-w-[110px]">
-                <div className="text-2xl font-black text-amber-400">
-                  {Object.values(bookmarkedTopics).filter(Boolean).length}
-                </div>
-                <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Bookmarked</div>
-              </div>
-            </div>
+    <div className="min-h-screen bg-[#F7F8F7] text-slate-900 py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Clean Editorial Header */}
+        <div className="pb-6 border-b border-slate-200 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium text-teal-800 mb-2 tabular-nums">
+              {ALL_TOPIC_NOTES.length} study guides · {masteredCount} mastered · {bookmarkedCount}{' '}
+              saved
+            </p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 text-balance">
+              Topic Study Notes
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 mt-2 leading-relaxed">
+              Clear summaries, vocabulary tips, formulas, common misconceptions, and interactive
+              self-check cards linked straight to each virtual lab.
+            </p>
           </div>
 
-          {/* Search & Filter Controls Bar */}
-          <div className="mt-6 pt-6 border-t border-slate-800/80 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-            {/* Search Input */}
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          {/* Search & Grade Controls */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search notes by concept, term (e.g. Alveoli, Ohm's Law, Platonic), or formula..."
+                placeholder="Search concepts, terms, formulas..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all"
+                aria-label="Search study notes"
+                className="w-full pl-9 pr-8 py-2 rounded-lg bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
               />
               {searchQuery && (
                 <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 hover:text-white"
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
-                  Clear
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Subject Filters */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
-              <button
-                onClick={() => setSelectedSubject('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  selectedSubject === 'all'
-                    ? 'bg-teal-500 text-slate-950 font-black shadow-md'
-                    : 'bg-slate-900/90 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
-                }`}
-              >
-                All Subjects (18)
-              </button>
-              <button
-                onClick={() => setSelectedSubject('biology')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  selectedSubject === 'biology'
-                    ? 'bg-emerald-500 text-slate-950 font-black shadow-md'
-                    : 'bg-slate-900/90 text-emerald-400 hover:bg-slate-800 border border-emerald-500/20'
-                }`}
-              >
-                Biology (5)
-              </button>
-              <button
-                onClick={() => setSelectedSubject('chemistry')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  selectedSubject === 'chemistry'
-                    ? 'bg-purple-500 text-white font-black shadow-md'
-                    : 'bg-slate-900/90 text-purple-400 hover:bg-slate-800 border border-purple-500/20'
-                }`}
-              >
-                Chemistry (4)
-              </button>
-              <button
-                onClick={() => setSelectedSubject('physics')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  selectedSubject === 'physics'
-                    ? 'bg-amber-500 text-slate-950 font-black shadow-md'
-                    : 'bg-slate-900/90 text-amber-400 hover:bg-slate-800 border border-amber-500/20'
-                }`}
-              >
-                Physics (5)
-              </button>
-              <button
-                onClick={() => setSelectedSubject('mathematics')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  selectedSubject === 'mathematics'
-                    ? 'bg-sky-500 text-slate-950 font-black shadow-md'
-                    : 'bg-slate-900/90 text-sky-400 hover:bg-slate-800 border border-sky-500/20'
-                }`}
-              >
-                Mathematics (4)
-              </button>
-            </div>
-
-            {/* Grade Filter Dropdown */}
             <select
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="bg-slate-900 border border-slate-700/80 text-xs font-bold text-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:border-teal-400 cursor-pointer"
+              aria-label="Filter by grade"
+              className="px-3 py-2 rounded-lg bg-white border border-slate-200 text-sm text-slate-700 focus:outline-none focus:border-teal-600 cursor-pointer"
             >
-              <option value="all">All Grades (5–9)</option>
+              <option value="all">All grades</option>
               <option value="5">Grade 5</option>
               <option value="6">Grade 6</option>
               <option value="7">Grade 7</option>
@@ -351,265 +274,340 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* MAIN DUAL-COLUMN CONTENT LAYOUT                           */}
-        {/* ========================================================= */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
-          {/* ======================================================= */}
-          {/* LEFT COLUMN: TOPIC SELECTION LIST (4 cols on lg)       */}
-          {/* ======================================================= */}
-          <div className="lg:col-span-4 space-y-3">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">
-                Topics ({filteredTopics.length})
+        {/* Subject Segmented Filter Tabs */}
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto max-w-full w-fit print:hidden">
+          <button
+            type="button"
+            onClick={() => setSelectedSubject('all')}
+            className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+              selectedSubject === 'all'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All ({ALL_TOPIC_NOTES.length})
+          </button>
+          {(['biology', 'chemistry', 'physics', 'mathematics'] as Subject[]).map((subj) => (
+            <button
+              key={subj}
+              type="button"
+              onClick={() => setSelectedSubject(subj)}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
+                selectedSubject === subj
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {SUBJECT_META[subj].label} ({subjectCounts[subj]})
+            </button>
+          ))}
+        </div>
+
+        {/* Main Dual-Column Study Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Topic Picker List (4 Cols) */}
+          <aside className="lg:col-span-4 space-y-2.5 lg:sticky lg:top-20 print:hidden">
+            <div className="flex items-center justify-between px-1 text-xs text-slate-500">
+              <span className="font-medium tabular-nums">
+                {filteredTopics.length} {filteredTopics.length === 1 ? 'topic' : 'topics'}
               </span>
-              <span className="text-[11px] text-teal-400 font-medium">Click to study</span>
+              <span>Select to read</span>
             </div>
 
-            <div className="space-y-2 max-h-[820px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-700 scrollbar-track-slate-900">
+            <div className="space-y-2 max-h-[calc(100vh-200px)] overflow-y-auto pr-1">
               {filteredTopics.length === 0 ? (
-                <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 text-center text-slate-400 text-sm">
-                  No topics found matching your query.
+                <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-sm text-slate-500">
+                  No topics match your current filter.
                 </div>
               ) : (
                 filteredTopics.map((note) => {
                   const isSelected = note.id === activeNote.id;
-                  const colors = getSubjectColor(note.subject);
-                  const isDone = !!reviewedTopics[note.id];
-                  const isMarked = !!bookmarkedTopics[note.id];
+                  const meta = SUBJECT_META[note.subject];
+                  const isDone = Boolean(reviewedTopics[note.id]);
+                  const isMarked = Boolean(bookmarkedTopics[note.id]);
+                  const noteImg = getNoteImage(note.id, note.subject);
+                  const imgFailed = Boolean(failedImageSrcs[noteImg.src]);
 
                   return (
                     <button
                       key={note.id}
+                      type="button"
                       onClick={() => {
                         setSelectedTopicId(note.id);
-                        // On mobile, scroll smoothly to note content
                         if (window.innerWidth < 1024) {
-                          document.getElementById('note-detail-section')?.scrollIntoView({ behavior: 'smooth' });
+                          document
+                            .getElementById('note-detail-section')
+                            ?.scrollIntoView({ behavior: 'smooth' });
                         }
                       }}
-                      className={`w-full text-left p-4 rounded-2xl transition-all cursor-pointer relative border ${
+                      className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-center gap-3 ${
                         isSelected
-                          ? 'bg-slate-900 border-teal-400/80 shadow-lg shadow-teal-950/40 ring-1 ring-teal-400/50'
-                          : 'bg-slate-900/60 hover:bg-slate-900 border-slate-800/80 hover:border-slate-700 text-slate-300'
+                          ? 'bg-slate-900 border-slate-900 text-white'
+                          : 'bg-white border-slate-200 text-slate-900 hover:border-slate-300 hover:bg-slate-50'
                       }`}
                     >
-                      {/* Active indicator bar */}
-                      {isSelected && (
-                        <div className="absolute left-0 top-3 bottom-3 w-1.5 rounded-r bg-teal-400" />
-                      )}
-
-                      <div className="flex items-start justify-between gap-2">
-                        <span
-                          className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${colors.pill}`}
-                        >
-                          {note.subject}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {isDone && (
-                            <span title="Topic Mastered">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                            </span>
-                          )}
-                          {isMarked && (
-                            <span title="Bookmarked">
-                              <BookmarkCheck className="w-3.5 h-3.5 text-amber-400" />
-                            </span>
-                          )}
-                          <span className="text-[11px] font-semibold text-slate-400">{note.grade}</span>
-                        </div>
-                      </div>
-
-                      <h3
-                        className={`text-sm font-bold mt-2 leading-snug line-clamp-2 ${
-                          isSelected ? 'text-white' : 'text-slate-200'
+                      <div
+                        className={`w-16 h-14 rounded-lg overflow-hidden shrink-0 flex items-center justify-center border ${
+                          isSelected
+                            ? 'bg-slate-800 border-slate-700'
+                            : 'bg-slate-100 border-slate-200'
                         }`}
                       >
-                        {note.shortTitle}
-                      </h3>
+                        {!imgFailed ? (
+                          <img
+                            src={noteImg.src}
+                            alt={note.shortTitle}
+                            referrerPolicy="no-referrer"
+                            onError={() => markImageFailed(noteImg.src)}
+                            style={{ objectPosition: noteImg.objectPosition || 'center center' }}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <BookOpen
+                            className={`w-5 h-5 ${
+                              isSelected ? 'text-slate-400' : 'text-slate-400'
+                            }`}
+                          />
+                        )}
+                      </div>
 
-                      <p className="text-xs text-slate-400 line-clamp-1 mt-1">{note.summary}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span
+                            className={`font-medium ${
+                              isSelected ? 'text-teal-300' : meta.accentText
+                            }`}
+                          >
+                            {meta.label}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isDone && (
+                              <CheckCircle2
+                                className={`w-3.5 h-3.5 ${
+                                  isSelected ? 'text-emerald-300' : 'text-emerald-700'
+                                }`}
+                              />
+                            )}
+                            {isMarked && (
+                              <BookmarkCheck
+                                className={`w-3.5 h-3.5 ${
+                                  isSelected ? 'text-amber-300' : 'text-amber-700'
+                                }`}
+                              />
+                            )}
+                            <span
+                              className={`tabular-nums ${
+                                isSelected ? 'text-slate-300' : 'text-slate-500'
+                              }`}
+                            >
+                              {note.grade}
+                            </span>
+                          </div>
+                        </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 mt-2.5 pt-2 border-t border-slate-800/60">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-400" />
-                          {note.readTimeMinutes} min read
-                        </span>
-                        <span className="text-teal-400 font-semibold group-hover:translate-x-0.5 transition-transform">
-                          Read Notes →
-                        </span>
+                        <h3 className="font-display text-sm font-semibold mt-0.5 leading-snug line-clamp-1">
+                          {note.shortTitle}
+                        </h3>
+
+                        <div
+                          className={`flex items-center justify-between text-[11px] mt-1 tabular-nums ${
+                            isSelected ? 'text-slate-300' : 'text-slate-500'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" />
+                            {note.readTimeMinutes} min read
+                          </span>
+                          <span>{isSelected ? 'Reading' : 'Open'}</span>
+                        </div>
                       </div>
                     </button>
                   );
                 })
               )}
             </div>
-          </div>
+          </aside>
 
-          {/* ======================================================= */}
-          {/* RIGHT COLUMN: ACTIVE TOPIC FULL NOTE (8 cols on lg)     */}
-          {/* ======================================================= */}
-          <div id="note-detail-section" className="lg:col-span-8 space-y-6 print:w-full print:m-0">
-            
-            {/* Note Header Card */}
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-xl space-y-6">
-              
-              {/* Meta tags & Action Buttons */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${activeColors.pill}`}
-                  >
-                    {activeNote.subject}
-                  </span>
-                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                    {activeNote.grade}
-                  </span>
-                  <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-800/80 text-teal-300 border border-teal-500/30">
-                    {activeNote.curriculumStandard}
-                  </span>
+          {/* Right Column: Active Study Guide (8 Cols) */}
+          <div id="note-detail-section" className="lg:col-span-8 space-y-6 print:w-full">
+            {/* Note Header */}
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+              {(() => {
+                const heroImg = getNoteImage(activeNote.id, activeNote.subject);
+                const heroFailed = Boolean(failedImageSrcs[heroImg.src]);
+                return (
+                  <figure className="relative w-full h-48 sm:h-64 bg-slate-100 border-b border-slate-200 overflow-hidden">
+                    {!heroFailed ? (
+                      <img
+                        src={heroImg.src}
+                        alt={heroImg.alt}
+                        referrerPolicy="no-referrer"
+                        onError={() => markImageFailed(heroImg.src)}
+                        style={{ objectPosition: heroImg.objectPosition || 'center center' }}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-500">
+                        <BookOpen className="w-8 h-8" />
+                        <span className="text-xs font-medium">{activeNote.shortTitle}</span>
+                      </div>
+                    )}
+                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/35 to-transparent px-5 pb-3 pt-10 text-xs text-slate-100 font-medium">
+                      {heroImg.caption}
+                    </figcaption>
+                  </figure>
+                );
+              })()}
+
+              <div className="p-6 sm:p-7 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
+                    <span className={`font-semibold ${activeMeta.accentText}`}>
+                      {activeMeta.label}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeNote.grade}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeNote.readTimeMinutes} min read</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeNote.curriculumStandard}</span>
+                  </div>
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 leading-tight text-balance">
+                    {activeNote.title}
+                  </h2>
                 </div>
 
-                {/* Right utility buttons */}
-                <div className="flex items-center gap-2 print:hidden">
-                  {/* Bookmark Button */}
+                {/* Utility Controls */}
+                <div className="flex flex-wrap items-center gap-1.5 print:hidden shrink-0">
                   <button
+                    type="button"
                     onClick={() => toggleBookmark(activeNote.id)}
-                    className={`p-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                       isBookmarked
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                        : 'bg-slate-800 text-slate-400 hover:text-white border-slate-700'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     }`}
-                    title={isBookmarked ? 'Remove Bookmark' : 'Bookmark Topic'}
                   >
-                    {isBookmarked ? <BookmarkCheck className="w-4 h-4 text-amber-400" /> : <Bookmark className="w-4 h-4" />}
-                    <span className="hidden sm:inline">{isBookmarked ? 'Saved' : 'Save'}</span>
+                    {isBookmarked ? (
+                      <BookmarkCheck className="w-3.5 h-3.5" />
+                    ) : (
+                      <Bookmark className="w-3.5 h-3.5" />
+                    )}
+                    {isBookmarked ? 'Saved' : 'Save'}
                   </button>
 
-                  {/* Mark as Mastered Button */}
                   <button
+                    type="button"
                     onClick={() => toggleReviewed(activeNote.id)}
-                    className={`p-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                       isReviewed
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                        : 'bg-slate-800 text-slate-400 hover:text-white border-slate-700'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                     }`}
-                    title={isReviewed ? 'Mark as In-Progress' : 'Mark as Mastered'}
                   >
-                    <CheckCircle2 className={`w-4 h-4 ${isReviewed ? 'text-emerald-400' : 'text-slate-400'}`} />
-                    <span className="hidden sm:inline">{isReviewed ? 'Mastered' : 'Mark Mastered'}</span>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {isReviewed ? 'Mastered' : 'Mark done'}
                   </button>
 
-                  {/* Copy Summary */}
                   <button
+                    type="button"
                     onClick={handleCopySummary}
-                    className="p-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-all cursor-pointer flex items-center gap-1.5"
-                    title="Copy Revision Summary"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    {copiedSummary ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                    <span className="hidden sm:inline">{copiedSummary ? 'Copied!' : 'Copy'}</span>
+                    {copiedSummary ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-700" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copiedSummary ? 'Copied' : 'Copy'}
                   </button>
 
-                  {/* Print / Save PDF */}
                   <button
-                    onClick={handlePrint}
-                    className="p-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition-all cursor-pointer flex items-center gap-1.5"
-                    title="Print / Save Notes as PDF"
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Printer className="w-4 h-4" />
-                    <span className="hidden sm:inline">Print</span>
+                    <Printer className="w-3.5 h-3.5" />
+                    Print
                   </button>
                 </div>
               </div>
 
-              {/* Title & Badge */}
-              <div className="space-y-2">
-                <div className="text-xs font-extrabold text-teal-400 uppercase tracking-widest">
-                  {activeNote.badge}
-                </div>
-                <h2 className="text-2xl md:text-3xl font-black text-white leading-tight">
-                  {activeNote.title}
-                </h2>
-              </div>
-
-              {/* Executive Summary Box */}
-              <div className="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-5 text-sm md:text-base text-slate-300 leading-relaxed">
-                <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-teal-400 mb-2">
-                  <FileText className="w-4 h-4" />
-                  <span>Big Picture Summary</span>
-                </div>
+              <p className="text-sm sm:text-base text-slate-700 leading-relaxed pt-4 border-t border-slate-100">
                 {activeNote.summary}
-              </div>
+              </p>
 
-              {/* Direct Interactive Jump Links to 3D Virtual Lab & 3D Video Studio */}
-              <div className="flex flex-wrap items-center gap-3 pt-2 print:hidden">
+              {/* Jump straight to interactive lab / 3D video / AI mentor */}
+              <div className="flex flex-wrap items-center gap-2 pt-1 print:hidden">
                 {activeNote.relatedLabId && (
                   <button
-                    onClick={() => {
-                      if (onOpenLabTopic) {
-                        onOpenLabTopic(activeNote.relatedLabId!);
-                      } else {
-                        onNavigate('heart-lab');
-                      }
-                    }}
-                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-black text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                    type="button"
+                    onClick={() =>
+                      onOpenLabTopic
+                        ? onOpenLabTopic(activeNote.relatedLabId!)
+                        : onNavigate('heart-lab')
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-teal-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <FlaskConical className="w-4 h-4 fill-slate-950" />
-                    <span>Launch 3D Virtual Lab</span>
+                    <FlaskConical className="w-3.5 h-3.5" />
+                    Open virtual lab
                   </button>
                 )}
 
                 {activeNote.relatedVideoId && (
                   <button
-                    onClick={() => {
-                      if (onOpen3DVideo) {
-                        onOpen3DVideo(activeNote.relatedVideoId!);
-                      } else {
-                        onNavigate('3d-videos');
-                      }
-                    }}
-                    className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 transition-all flex items-center gap-2 cursor-pointer"
+                    type="button"
+                    onClick={() =>
+                      onOpen3DVideo
+                        ? onOpen3DVideo(activeNote.relatedVideoId!)
+                        : onNavigate('3d-videos')
+                    }
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Activity className="w-4 h-4 text-teal-400" />
-                    <span>Watch 3D Subject Simulation</span>
+                    <Activity className="w-3.5 h-3.5 text-teal-700" />
+                    Watch 3D model
                   </button>
                 )}
 
                 {onAskAIAboutTopic && (
                   <button
+                    type="button"
                     onClick={() =>
                       onAskAIAboutTopic(
-                        `Can you explain the key concepts of "${activeNote.title}" with a practice exam problem and detailed step-by-step solution?`
+                        `Explain the key concepts of "${activeNote.title}" simply with one practice question and step-by-step solution.`
                       )
                     }
-                    className="px-4 py-2.5 rounded-xl bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 font-bold text-xs border border-teal-500/30 transition-all flex items-center gap-2 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <Sparkles className="w-4 h-4 text-teal-400" />
-                    <span>Ask AI Mentor About Topic</span>
+                    <Sparkles className="w-3.5 h-3.5 text-teal-700" />
+                    Ask AI mentor
                   </button>
                 )}
               </div>
+              </div>
             </div>
 
-            {/* Note Section Quick Filter Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none print:hidden">
+            {/* Section Tabs */}
+            <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-auto max-w-full w-fit print:hidden">
               {[
-                { id: 'all', label: 'All Sections' },
-                { id: 'concepts', label: 'Core Concepts' },
-                { id: 'vocab', label: 'Key Vocabulary' },
-                { id: 'equations', label: 'Formulas & Laws' },
-                { id: 'analogies', label: 'Mental Models' },
-                { id: 'misconceptions', label: 'Misconceptions' },
-                { id: 'flashcards', label: 'Self-Check Cards' },
+                { id: 'all', label: 'All sections' },
+                { id: 'concepts', label: 'Concepts' },
+                { id: 'vocab', label: 'Vocabulary' },
+                { id: 'equations', label: 'Formulas' },
+                { id: 'analogies', label: 'Analogies' },
+                { id: 'misconceptions', label: 'Myths' },
+                { id: 'flashcards', label: 'Flashcards' },
               ].map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveSectionFilter(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     activeSectionFilter === tab.id
-                      ? 'bg-teal-400 text-slate-950 font-black shadow-sm'
-                      : 'bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {tab.label}
@@ -617,42 +615,28 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
               ))}
             </div>
 
-            {/* ===================================================== */}
-            {/* 1. CORE CONCEPTS SECTION                             */}
-            {/* ===================================================== */}
+            {/* Core Concepts */}
             {(activeSectionFilter === 'all' || activeSectionFilter === 'concepts') && (
-              <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
-                <div className="flex items-center gap-2.5 text-base md:text-lg font-black text-white border-b border-slate-800 pb-3">
-                  <div className="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center text-teal-400">
-                    <Layers className="w-4 h-4" />
-                  </div>
-                  <h3>Core Scientific Principles & Mechanisms</h3>
+              <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+                <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                  <Layers className="w-4 h-4 text-teal-700" />
+                  <h3 className="font-display text-lg font-semibold text-slate-900">
+                    Core Concepts
+                  </h3>
                 </div>
-
-                <div className="space-y-6">
-                  {activeNote.coreConcepts.map((concept, index) => (
-                    <div
-                      key={index}
-                      className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-5 space-y-3"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-teal-500/20 text-teal-400 text-xs font-black flex items-center justify-center">
-                          {index + 1}
-                        </span>
-                        <h4 className="text-base font-extrabold text-white">{concept.title}</h4>
-                      </div>
-
-                      <p className="text-sm text-slate-300 leading-relaxed pl-8">
+                <div className="space-y-5 divide-y divide-slate-100">
+                  {activeNote.coreConcepts.map((concept, idx) => (
+                    <div key={idx} className={idx > 0 ? 'pt-5' : ''}>
+                      <h4 className="text-sm font-semibold text-slate-900">
+                        {String(idx + 1).padStart(2, '0')}. {concept.title}
+                      </h4>
+                      <p className="text-sm text-slate-700 leading-relaxed mt-1.5">
                         {concept.explanation}
                       </p>
-
                       {concept.bulletPoints && concept.bulletPoints.length > 0 && (
-                        <ul className="space-y-2 pl-8 pt-1">
+                        <ul className="mt-2.5 space-y-1.5 list-disc list-inside text-xs sm:text-sm text-slate-600 leading-relaxed">
                           {concept.bulletPoints.map((bullet, bIdx) => (
-                            <li key={bIdx} className="text-xs md:text-sm text-slate-300 flex items-start gap-2">
-                              <span className="w-1.5 h-1.5 rounded-full bg-teal-400 mt-2 shrink-0" />
-                              <span>{bullet}</span>
-                            </li>
+                            <li key={bIdx}>{bullet}</li>
                           ))}
                         </ul>
                       )}
@@ -662,41 +646,24 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
               </section>
             )}
 
-            {/* ===================================================== */}
-            {/* 2. KEY VOCABULARY GLOSSARY SECTION                   */}
-            {/* ===================================================== */}
+            {/* Vocabulary */}
             {(activeSectionFilter === 'all' || activeSectionFilter === 'vocab') && (
-              <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
-                <div className="flex items-center gap-2.5 text-base md:text-lg font-black text-white border-b border-slate-800 pb-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-                    <BookOpen className="w-4 h-4" />
-                  </div>
-                  <h3>Essential Scientific Vocabulary & Glossary</h3>
+              <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                  <BookOpen className="w-4 h-4 text-teal-700" />
+                  <h3 className="font-display text-lg font-semibold text-slate-900">
+                    Key Vocabulary
+                  </h3>
                 </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {activeNote.vocabulary.map((vocab, index) => (
-                    <div
-                      key={index}
-                      className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-4 space-y-2 hover:border-slate-700 transition-colors"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-black text-teal-300 tracking-wide">
-                          {vocab.term}
-                        </span>
-                        {vocab.memoryAid && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-950/80 text-teal-300 border border-teal-500/30">
-                            Memory Aid
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs md:text-sm text-slate-300 leading-relaxed">
-                        {vocab.definition}
-                      </p>
+                  {activeNote.vocabulary.map((vocab, idx) => (
+                    <div key={idx} className="bg-[#F7F8F7] rounded-lg p-4 space-y-1.5">
+                      <div className="text-sm font-semibold text-slate-900">{vocab.term}</div>
+                      <p className="text-xs text-slate-600 leading-relaxed">{vocab.definition}</p>
                       {vocab.memoryAid && (
-                        <div className="text-[11px] font-medium text-teal-400/90 italic pt-1 border-t border-slate-800/50">
-                          💡 Tip: {vocab.memoryAid}
-                        </div>
+                        <p className="text-xs text-teal-800 pt-1">
+                          <strong>Memory tip:</strong> {vocab.memoryAid}
+                        </p>
                       )}
                     </div>
                   ))}
@@ -704,35 +671,27 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
               </section>
             )}
 
-            {/* ===================================================== */}
-            {/* 3. FORMULAS, EQUATIONS & LAWS SECTION                */}
-            {/* ===================================================== */}
+            {/* Equations & Laws */}
             {(activeSectionFilter === 'all' || activeSectionFilter === 'equations') &&
               activeNote.equationsAndLaws &&
               activeNote.equationsAndLaws.length > 0 && (
-                <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
-                  <div className="flex items-center gap-2.5 text-base md:text-lg font-black text-white border-b border-slate-800 pb-3">
-                    <div className="w-8 h-8 rounded-lg bg-sky-500/20 flex items-center justify-center text-sky-400">
-                      <Sparkles className="w-4 h-4" />
-                    </div>
-                    <h3>Formulas, Equations & Governing Scientific Laws</h3>
+                <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                    <Sparkles className="w-4 h-4 text-teal-700" />
+                    <h3 className="font-display text-lg font-semibold text-slate-900">
+                      Formulas & Laws
+                    </h3>
                   </div>
-
-                  <div className="space-y-4">
-                    {activeNote.equationsAndLaws.map((eq, index) => (
-                      <div
-                        key={index}
-                        className="bg-slate-950/70 border border-slate-800/80 rounded-2xl p-5 space-y-2"
-                      >
-                        <div className="text-xs font-black text-slate-400 uppercase tracking-wider">
-                          {eq.name}
-                        </div>
+                  <div className="space-y-4 divide-y divide-slate-100">
+                    {activeNote.equationsAndLaws.map((eq, idx) => (
+                      <div key={idx} className={idx > 0 ? 'pt-4 space-y-2' : 'space-y-2'}>
+                        <div className="text-sm font-semibold text-slate-900">{eq.name}</div>
                         {eq.formula && (
-                          <div className="bg-slate-900 border border-teal-500/30 rounded-xl px-4 py-2.5 text-base md:text-lg font-mono font-bold text-teal-300">
+                          <div className="bg-[#F7F8F7] rounded-lg px-4 py-2.5 font-mono text-sm sm:text-base font-semibold text-teal-800">
                             {eq.formula}
                           </div>
                         )}
-                        <p className="text-xs md:text-sm text-slate-300 leading-relaxed">
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                           {eq.explanation}
                         </p>
                       </div>
@@ -741,30 +700,22 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
                 </section>
               )}
 
-            {/* ===================================================== */}
-            {/* 4. REAL-WORLD ANALOGIES & MENTAL MODELS              */}
-            {/* ===================================================== */}
+            {/* Real-World Analogies */}
             {(activeSectionFilter === 'all' || activeSectionFilter === 'analogies') &&
               activeNote.realWorldAnalogies &&
               activeNote.realWorldAnalogies.length > 0 && (
-                <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
-                  <div className="flex items-center gap-2.5 text-base md:text-lg font-black text-white border-b border-slate-800 pb-3">
-                    <div className="w-8 h-8 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-400">
-                      <Lightbulb className="w-4 h-4" />
-                    </div>
-                    <h3>Real-World Mental Models & Analogies</h3>
+                <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                    <Lightbulb className="w-4 h-4 text-amber-700" />
+                    <h3 className="font-display text-lg font-semibold text-slate-900">
+                      Real-World Analogies
+                    </h3>
                   </div>
-
-                  <div className="space-y-4">
-                    {activeNote.realWorldAnalogies.map((analogy, index) => (
-                      <div
-                        key={index}
-                        className="bg-slate-950/70 border border-amber-500/20 rounded-2xl p-5 space-y-2"
-                      >
-                        <div className="text-sm font-extrabold text-amber-300 flex items-center gap-2">
-                          <span>{analogy.title}</span>
-                        </div>
-                        <p className="text-xs md:text-sm text-slate-300 leading-relaxed">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {activeNote.realWorldAnalogies.map((analogy, idx) => (
+                      <div key={idx} className="bg-[#F7F8F7] rounded-lg p-4 space-y-1">
+                        <div className="text-sm font-semibold text-slate-900">{analogy.title}</div>
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                           {analogy.description}
                         </p>
                       </div>
@@ -773,162 +724,119 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
                 </section>
               )}
 
-            {/* ===================================================== */}
-            {/* 5. COMMON MISCONCEPTIONS (MYTH VS FACT)              */}
-            {/* ===================================================== */}
+            {/* Common Misconceptions */}
             {(activeSectionFilter === 'all' || activeSectionFilter === 'misconceptions') &&
               activeNote.commonMisconceptions &&
               activeNote.commonMisconceptions.length > 0 && (
-                <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
-                  <div className="flex items-center gap-2.5 text-base md:text-lg font-black text-white border-b border-slate-800 pb-3">
-                    <div className="w-8 h-8 rounded-lg bg-rose-500/20 flex items-center justify-center text-rose-400">
-                      <AlertTriangle className="w-4 h-4" />
-                    </div>
-                    <h3>Common Student Misconceptions vs. Scientific Reality</h3>
+                <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                  <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                    <AlertTriangle className="w-4 h-4 text-amber-700" />
+                    <h3 className="font-display text-lg font-semibold text-slate-900">
+                      Common Misconceptions
+                    </h3>
                   </div>
-
-                  <div className="space-y-4">
-                    {activeNote.commonMisconceptions.map((item, index) => (
-                      <div
-                        key={index}
-                        className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3"
-                      >
-                        {/* Myth Header */}
-                        <div className="flex items-start gap-2 bg-rose-950/40 border border-rose-500/30 rounded-xl p-3 text-xs md:text-sm text-rose-300 font-semibold">
-                          <span className="font-black uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-rose-500 text-slate-950 shrink-0">
-                            Myth
-                          </span>
-                          <span>"{item.myth}"</span>
-                        </div>
-
-                        {/* Scientific Reality */}
-                        <div className="flex items-start gap-2 bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3 text-xs md:text-sm text-emerald-300">
-                          <span className="font-black uppercase tracking-wider text-[10px] px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 shrink-0">
-                            Reality
-                          </span>
-                          <span className="leading-relaxed">{item.scientificReality}</span>
-                        </div>
-
-                        {/* Why it matters */}
-                        <div className="text-[11px] text-slate-400 pl-2">
-                          <span className="font-bold text-slate-300">Pedagogical Insight:</span> {item.whyItMatters}
-                        </div>
+                  <div className="space-y-4 divide-y divide-slate-100">
+                    {activeNote.commonMisconceptions.map((item, idx) => (
+                      <div key={idx} className={idx > 0 ? 'pt-4 space-y-2' : 'space-y-2'}>
+                        <p className="text-xs sm:text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg p-3">
+                          <strong>Myth:</strong> “{item.myth}”
+                        </p>
+                        <p className="text-xs sm:text-sm text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                          <strong>Reality:</strong> {item.scientificReality}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          <strong>Why it matters:</strong> {item.whyItMatters}
+                        </p>
                       </div>
                     ))}
                   </div>
                 </section>
               )}
 
-            {/* ===================================================== */}
-            {/* 6. EXAM TIPS & HIGH-YIELD MNEMONICS                  */}
-            {/* ===================================================== */}
+            {/* Exam Tips */}
             {activeNote.examTips && activeNote.examTips.length > 0 && (
-              <section className="bg-gradient-to-br from-slate-900 to-teal-950/30 border border-teal-500/30 rounded-3xl p-6 md:p-8 shadow-lg space-y-4">
-                <div className="flex items-center gap-2.5 text-base md:text-lg font-black text-white border-b border-slate-800 pb-3">
-                  <div className="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center text-teal-400">
-                    <Award className="w-4 h-4" />
-                  </div>
-                  <h3>High-Yield Exam Tips & Memory Mnemonics</h3>
+              <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                  <Award className="w-4 h-4 text-teal-700" />
+                  <h3 className="font-display text-lg font-semibold text-slate-900">
+                    Quick Revision Tips
+                  </h3>
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                  {activeNote.examTips.map((tip, index) => (
-                    <div
-                      key={index}
-                      className="bg-slate-950/80 border border-teal-500/20 rounded-xl p-3.5 flex items-start gap-2.5 text-xs md:text-sm text-slate-200"
-                    >
-                      <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0 mt-0.5" />
+                <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-700">
+                  {activeNote.examTips.map((tip, idx) => (
+                    <li key={idx} className="flex items-start gap-2 bg-[#F7F8F7] rounded-lg p-3">
+                      <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
                       <span className="leading-relaxed">{tip}</span>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </section>
             )}
 
-            {/* ===================================================== */}
-            {/* 7. ACTIVE RECALL SELF-CHECK FLASHCARDS                */}
-            {/* ===================================================== */}
+            {/* Interactive Active-Recall Flashcards */}
             {(activeSectionFilter === 'all' || activeSectionFilter === 'flashcards') &&
               activeNote.flashcards &&
               activeNote.flashcards.length > 0 && (
-                <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-lg space-y-6">
-                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                    <div className="flex items-center gap-2.5 text-base md:text-lg font-black text-white">
-                      <div className="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center text-purple-400">
-                        <HelpCircle className="w-4 h-4" />
-                      </div>
-                      <h3>Active Recall Self-Check Flashcards</h3>
+                <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <HelpCircle className="w-4 h-4 text-teal-700" />
+                      <h3 className="font-display text-lg font-semibold text-slate-900">
+                        Self-Check Flashcards
+                      </h3>
                     </div>
-                    <span className="text-xs font-semibold text-slate-400">
-                      Test your knowledge
+                    <span className="text-xs text-slate-500 tabular-nums">
+                      {activeNote.flashcards.length} cards
                     </span>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {activeNote.flashcards.map((card, idx) => {
-                      const isFlipped = !!flippedCards[idx];
-                      const hintRevealed = !!revealedHints[idx];
+                      const isFlipped = Boolean(flippedCards[idx]);
+                      const hintRevealed = Boolean(revealedHints[idx]);
 
                       return (
-                        <div
-                          key={idx}
-                          className="bg-slate-950/70 border border-slate-800 rounded-2xl p-5 space-y-3 transition-all"
-                        >
-                          {/* Question header */}
+                        <div key={idx} className="bg-[#F7F8F7] rounded-lg p-4 space-y-2.5">
                           <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-2.5">
-                              <span className="w-6 h-6 rounded-full bg-purple-500/20 text-purple-400 text-xs font-black flex items-center justify-center shrink-0">
-                                Q{idx + 1}
-                              </span>
-                              <h4 className="text-sm md:text-base font-bold text-white leading-snug">
-                                {card.question}
-                              </h4>
-                            </div>
-
+                            <p className="text-sm font-semibold text-slate-900 leading-snug">
+                              {idx + 1}. {card.question}
+                            </p>
                             <button
+                              type="button"
                               onClick={() =>
                                 setFlippedCards((prev) => ({ ...prev, [idx]: !prev[idx] }))
                               }
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                                isFlipped
-                                  ? 'bg-purple-600 text-white'
-                                  : 'bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/30'
-                              }`}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                             >
                               <Eye className="w-3.5 h-3.5" />
-                              <span>{isFlipped ? 'Hide Answer' : 'Reveal Answer'}</span>
+                              {isFlipped ? 'Hide answer' : 'Reveal answer'}
                             </button>
                           </div>
 
-                          {/* Optional Hint */}
                           {card.hint && (
-                            <div className="pl-8">
+                            <div>
                               {!hintRevealed ? (
                                 <button
+                                  type="button"
                                   onClick={() =>
                                     setRevealedHints((prev) => ({ ...prev, [idx]: true }))
                                   }
-                                  className="text-[11px] font-semibold text-amber-400 hover:text-amber-300 underline cursor-pointer"
+                                  className="text-xs font-medium text-teal-800 hover:underline cursor-pointer"
                                 >
-                                  Need a hint?
+                                  Show hint
                                 </button>
                               ) : (
-                                <div className="text-xs text-amber-300/90 italic bg-amber-950/30 border border-amber-500/20 rounded-lg p-2.5">
-                                  💡 Hint: {card.hint}
-                                </div>
+                                <p className="text-xs text-slate-600 italic">
+                                  Hint: {card.hint}
+                                </p>
                               )}
                             </div>
                           )}
 
-                          {/* Revealed Answer Box */}
                           {isFlipped && (
-                            <div className="pl-8 pt-2">
-                              <div className="bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-4 text-xs md:text-sm text-emerald-200 leading-relaxed animate-in fade-in duration-200">
-                                <div className="font-bold text-emerald-400 mb-1 flex items-center gap-1.5">
-                                  <Check className="w-4 h-4" /> Correct Answer & Explanation:
-                                </div>
-                                {card.answer}
-                              </div>
+                            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs sm:text-sm text-emerald-900 leading-relaxed">
+                              <strong className="block mb-0.5">Answer</strong>
+                              {card.answer}
                             </div>
                           )}
                         </div>
@@ -938,40 +846,32 @@ export const TopicNotesView: React.FC<TopicNotesViewProps> = ({
                 </section>
               )}
 
-            {/* Bottom Next / Previous Topic Navigator */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-800/80 print:hidden">
-              {(() => {
-                const currentIndex = ALL_TOPIC_NOTES.findIndex((n) => n.id === activeNote.id);
-                const prevTopic = currentIndex > 0 ? ALL_TOPIC_NOTES[currentIndex - 1] : null;
-                const nextTopic =
-                  currentIndex < ALL_TOPIC_NOTES.length - 1 ? ALL_TOPIC_NOTES[currentIndex + 1] : null;
+            {/* Next / Previous Topic */}
+            <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 print:hidden">
+              {prevTopic ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTopicId(prevTopic.id)}
+                  className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-left text-xs sm:text-sm font-semibold text-slate-800 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4 text-slate-500 shrink-0" />
+                  <span className="truncate">{prevTopic.shortTitle}</span>
+                </button>
+              ) : (
+                <div />
+              )}
 
-                return (
-                  <>
-                    {prevTopic ? (
-                      <button
-                        onClick={() => setSelectedTopicId(prevTopic.id)}
-                        className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
-                      >
-                        ← Previous: {prevTopic.shortTitle}
-                      </button>
-                    ) : (
-                      <div />
-                    )}
-
-                    {nextTopic && (
-                      <button
-                        onClick={() => setSelectedTopicId(nextTopic.id)}
-                        className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
-                      >
-                        Next: {nextTopic.shortTitle} →
-                      </button>
-                    )}
-                  </>
-                );
-              })()}
+              {nextTopic && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedTopicId(nextTopic.id)}
+                  className="inline-flex items-center justify-end gap-2 px-4 py-3 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-right text-xs sm:text-sm font-semibold text-slate-800 transition-colors cursor-pointer"
+                >
+                  <span className="truncate">{nextTopic.shortTitle}</span>
+                  <ArrowRight className="w-4 h-4 text-slate-500 shrink-0" />
+                </button>
+              )}
             </div>
-
           </div>
         </div>
       </div>

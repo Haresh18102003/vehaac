@@ -498,6 +498,11 @@ async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
 
   app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
   app.use(express.json({ limit: '100kb' }));
 
   // Clean JSON parse & body size error handling without exposing stack traces
@@ -509,6 +514,11 @@ async function startServer() {
       return res.status(413).json({ error: 'Request payload too large' });
     }
     return next(err);
+  });
+
+  // Health endpoint for cloud readiness checks
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
   });
 
   // Status endpoint
@@ -677,9 +687,24 @@ ${item.hint}
 
   // Vite middleware setup
   if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.join(__dirname, 'dist')));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+    const distDir = path.join(__dirname, 'dist');
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: '1y',
+        immutable: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html') || filePath.endsWith('manifest.json')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          }
+        },
+      })
+    );
+    app.get('*', (_req, res, next) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distDir, 'index.html'), (err) => {
+        if (err) next(err);
+      });
     });
   } else {
     const vite = await createViteServer({
@@ -697,10 +722,11 @@ ${item.hint}
   });
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`VEHA STEM Platform active at http://localhost:${PORT}`);
+    console.log(`VEHA STEM Platform active on port ${PORT}`);
   });
 }
 
 startServer().catch((err) => {
   console.error('Failed to start VEHA server:', err);
+  process.exit(1);
 });
